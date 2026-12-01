@@ -9,6 +9,7 @@ const files = [
   'index.html',
   'privacy.html',
   'avaliacao.html',
+  'avaliacao.css',
   'styles.css',
   'planner.css',
   'manifest.webmanifest',
