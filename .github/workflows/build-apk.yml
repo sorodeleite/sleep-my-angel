@@ -8,6 +8,7 @@ on:
       - 'index.html'
       - 'privacy.html'
       - 'avaliacao.html'
+      - 'avaliacao.css'
       - 'styles.css'
       - 'js/**'
       - 'assets/**'
