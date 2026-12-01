@@ -119,6 +119,7 @@ mail.addEventListener("click",function(e){
   var body=text();
   if(body.length>1800){body=body.slice(0,1800)+"\n…(cortado: use o botão copiar respostas pra mandar tudo)"}
   mail.href="mailto:"+TO+"?subject="+encodeURIComponent("sleep my angel: avaliação da beta")+"&body="+encodeURIComponent(body);
+  try { sessionStorage.setItem("sma_evaluation_mail_pending", "1"); } catch (error) {}
   msg.textContent="abrindo seu app de e-mail… se nada abrir, use “copiar respostas” ✧";
 });
 var KEY = "COLE_SUA_CHAVE_AQUI";
@@ -151,6 +152,35 @@ document.getElementById("copy").addEventListener("click",function(){
 });
 
   (function () {
+
+  var mailLeftApp = false;
+  function showMailThanks() {
+    var pending = false;
+    try {
+      pending = sessionStorage.getItem("sma_evaluation_mail_pending") === "1";
+      if (pending) sessionStorage.removeItem("sma_evaluation_mail_pending");
+    } catch (error) {}
+    if (!pending || !mailLeftApp) return;
+    mailLeftApp = false;
+    var formMain = document.querySelector(".evaluation-screen > main");
+    var thanks = document.getElementById("evaluation-thanks");
+    if (formMain) formMain.hidden = true;
+    if (thanks) {
+      thanks.hidden = false;
+      document.getElementById("thanks-back")?.focus();
+    }
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) mailLeftApp = true;
+    else showMailThanks();
+  });
+  window.addEventListener("blur", function () {
+    mailLeftApp = true;
+  });
+  window.addEventListener("focus", function () {
+    window.setTimeout(showMailThanks, 450);
+  });
+
   const overlay = document.getElementById('evaluation-overlay');
   const open = document.getElementById('open-evaluation');
   const close = document.getElementById('close-evaluation');
@@ -170,6 +200,7 @@ document.getElementById("copy").addEventListener("click",function(){
     show();
   });
   close.addEventListener('click', hide);
+  document.getElementById('thanks-back')?.addEventListener('click', hide);
   overlay.addEventListener('click', function (event) {
     if (event.target === overlay) hide();
   });
