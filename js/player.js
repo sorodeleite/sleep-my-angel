@@ -6,6 +6,8 @@
       this.audio = document.getElementById('audio-player');
       this.audio.preload = 'auto';
       this.ambience = new SMA.Ambience();
+      this.audioContext = null;
+      this.audioGain = null;
       this.queue = [];
       this.index = -1;
       this.shuffle = false;
@@ -20,8 +22,9 @@
       if (typeof this.userVolume !== 'number' || !Number.isFinite(this.userVolume)) {
         this.userVolume = 0.8;
       }
-      this.userVolume = SMA.clamp(this.userVolume, 0, 1);
-      this.audio.volume = this.userVolume;
+      this.userVolume = SMA.clamp(this.userVolume, 0, 2);
+      this.audio.volume = 1;
+      this.applyAudioVolume();
       this.bindAudio();
       this.bindMediaSession();
     }
@@ -35,7 +38,41 @@
     }
 
     effectiveVolume() {
-      return SMA.clamp(this.userVolume * this.fade, 0, 1);
+      return SMA.clamp(this.userVolume * this.fade, 0, 2);
+    }
+
+    ensureAudioOutput() {
+      if (this.audioGain) {
+        if (this.audioContext && this.audioContext.state === 'suspended') this.audioContext.resume().catch(() => {});
+        return true;
+      }
+      const Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) return false;
+      try {
+        this.audioContext = new Context();
+        const source = this.audioContext.createMediaElementSource(this.audio);
+        this.audioGain = this.audioContext.createGain();
+        source.connect(this.audioGain);
+        this.audioGain.connect(this.audioContext.destination);
+        this.audio.volume = 1;
+        this.applyAudioVolume();
+        if (this.audioContext.state === 'suspended') this.audioContext.resume().catch(() => {});
+        return true;
+      } catch (error) {
+        this.audioContext = null;
+        this.audioGain = null;
+        return false;
+      }
+    }
+
+    applyAudioVolume() {
+      const volume = this.effectiveVolume();
+      if (this.audioGain) {
+        this.audio.volume = 1;
+        this.audioGain.gain.setTargetAtTime(volume, this.audioContext.currentTime, 0.04);
+      } else {
+        this.audio.volume = SMA.clamp(volume, 0, 1);
+      }
     }
 
     bindAudio() {
@@ -227,7 +264,8 @@
         return;
       }
 
-      this.audio.volume = this.effectiveVolume();
+      this.ensureAudioOutput();
+      this.applyAudioVolume();
       this.audio.loop = this.loop;
       this.audio.src = track.fileUrl;
       this.audio.play().catch(() => {
@@ -268,6 +306,8 @@
         this.playTrack(this.index);
         return;
       }
+      this.ensureAudioOutput();
+      this.applyAudioVolume();
       this.audio.play().catch(() => {
         this.handlePlaybackFailure();
       });
@@ -338,8 +378,8 @@
     }
 
     setVolume(value) {
-      this.userVolume = SMA.clamp(value, 0, 1);
-      this.audio.volume = this.effectiveVolume();
+      this.userVolume = SMA.clamp(value, 0, 2);
+      this.applyAudioVolume();
       this.ambience.setVolume(this.effectiveVolume());
       SMA.writeJSON('sma_volume', this.userVolume);
       this.emit('player:volume', { volume: this.userVolume, fade: this.fade });
@@ -347,7 +387,7 @@
 
     setFade(value) {
       this.fade = SMA.clamp(value, 0, 1);
-      this.audio.volume = this.effectiveVolume();
+      this.applyAudioVolume();
       this.ambience.setVolume(this.effectiveVolume());
       this.emit('player:volume', { volume: this.userVolume, fade: this.fade });
     }
