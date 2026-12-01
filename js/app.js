@@ -263,9 +263,16 @@
         panel = document.createElement('div');
         panel.id = 'expanded-player';
         panel.className = 'expanded-player';
-        panel.innerHTML = '<button class="expanded-close" type="button" aria-label="fechar">×</button><div class="expanded-art-wrap"><img class="expanded-art" alt="capa do áudio"></div><div class="expanded-info"><h2></h2><p></p></div><div class="expanded-progress"><span class="expanded-current">0:00</span><div class="expanded-track"><i></i></div><span class="expanded-total">0:00</span></div><div class="expanded-controls"><button data-player="prev" aria-label="anterior">◀◀</button><button data-player="toggle" class="expanded-toggle" aria-label="pausar">Ⅱ</button><button data-player="next" aria-label="próximo">▶▶</button></div></div>';
+        panel.innerHTML = '<button class="expanded-close" type="button" aria-label="fechar">×</button><div class="expanded-art-wrap"><img class="expanded-art" alt="capa do áudio"></div><div class="expanded-info"><h2></h2><p></p></div><div class="expanded-progress"><span class="expanded-current">0:00</span><div class="expanded-track"><i></i></div><span class="expanded-total">0:00</span></div><div class="expanded-volume"><div class="expanded-volume-head"><span>volume</span><output class="expanded-volume-value">80%</output></div><input class="expanded-volume-slider" type="range" min="0" max="2" step="0.01" value="0.8" aria-label="volume do áudio"></div><div class="expanded-controls"><button data-player="prev" aria-label="anterior">◀◀</button><button data-player="toggle" class="expanded-toggle" aria-label="pausar">Ⅱ</button><button data-player="next" aria-label="próximo">▶▶</button></div></div>';
         document.body.appendChild(panel);
         panel.querySelector('.expanded-close').addEventListener('click', () => panel.classList.remove('open'));
+        const expandedVolume = panel.querySelector('.expanded-volume-slider');
+        const expandedVolumeValue = panel.querySelector('.expanded-volume-value');
+        expandedVolume.value = String(player.userVolume);
+        expandedVolumeValue.textContent = Math.round(player.userVolume * 100) + '%';
+        expandedVolume.addEventListener('input', function () {
+          player.setVolume(Number(expandedVolume.value));
+        });
         panel.addEventListener('click', event => {
           const action = event.target.closest('[data-player]')?.dataset.player;
           if (action === 'prev') player.prev();
@@ -276,6 +283,10 @@
       panel.querySelector('.expanded-art').src = track.cover || '';
       panel.querySelector('.expanded-info h2').textContent = track.title || '';
       panel.querySelector('.expanded-info p').textContent = track.artist || 'sleep my angel';
+      const expandedVolume = panel.querySelector('.expanded-volume-slider');
+      const expandedVolumeValue = panel.querySelector('.expanded-volume-value');
+      if (expandedVolume) expandedVolume.value = String(player.userVolume);
+      if (expandedVolumeValue) expandedVolumeValue.textContent = Math.round(player.userVolume * 100) + '%';
       const image = panel.querySelector('.expanded-art');
       image.onload = function () {
         try {
@@ -353,6 +364,10 @@
       if (volumeSlider && document.activeElement !== volumeSlider) {
         volumeSlider.value = String(event.detail.volume);
       }
+      const expandedVolume = document.querySelector('.expanded-volume-slider');
+      const expandedVolumeValue = document.querySelector('.expanded-volume-value');
+      if (expandedVolume && document.activeElement !== expandedVolume) expandedVolume.value = String(event.detail.volume);
+      if (expandedVolumeValue) expandedVolumeValue.textContent = Math.round(event.detail.volume * 100) + '%';
     });
 
     playButton?.addEventListener('click', function () {
