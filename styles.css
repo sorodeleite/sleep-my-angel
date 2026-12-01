@@ -5632,6 +5632,10 @@ body {
 .expanded-info h2 { font-size: 25px; font-weight: 600; }
 .expanded-info p { margin-top: 4px; color: #777; font-size: 17px; }
 .expanded-progress { display:flex; align-items:center; gap:12px; width:100%; max-width:520px; color:#6f7a80; font:12px 'JetBrains Mono',monospace; }
+.expanded-volume { width:100%; max-width:420px; display:flex; flex-direction:column; gap:8px; color:#6f7a80; font:12px 'JetBrains Mono',monospace; }
+.expanded-volume-head { display:flex; align-items:center; justify-content:space-between; }
+.expanded-volume-slider { width:100%; accent-color:#71838a; cursor:pointer; }
+.expanded-volume-value { color:#596b72; }
 .expanded-track { height:5px; flex:1; border-radius:99px; background:rgba(80,100,110,.2); overflow:hidden; }
 .expanded-track i { display:block; width:0; height:100%; background:#71838a; }
 .expanded-controls { display:flex; align-items:center; justify-content:space-between; width:100%; max-width:420px; }
@@ -5716,6 +5720,10 @@ body:has(.bottom-player.is-empty) .tab-content-area { padding-bottom: 24px; }
 
 
 .profile-privacy-link {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
   margin: 8px 0 0;
   text-align: center;
   font-size: 11px;
