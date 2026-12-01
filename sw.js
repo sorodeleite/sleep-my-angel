@@ -1,8 +1,9 @@
-const CACHE = 'sleep-my-angel-v30';
+const CACHE = 'sleep-my-angel-v31';
 const SHELL = [
   './',
   './index.html',
   './privacy.html',
+  './avaliacao.html',
   './styles.css',
   './planner.css',
   './manifest.webmanifest',
