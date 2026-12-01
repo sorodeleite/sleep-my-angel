@@ -110,6 +110,8 @@ jobs:
             atualização do sleep my angel v${{ steps.version.outputs.version }}
 
             - **contador** agora tem volume próprio da chuva, com slider e botões −/+, pra equilibrar a chuva com a meditação
+            - **player expandido** agora permite ajustar o volume até 200%, inclusive nas meditações e nos áudios importados
+            - **avaliação beta** ganhou um acesso direto no perfil, ao lado da política de privacidade
             - **chuva com raios** refeita: som em estéreo, loop sem emenda e trovões com estalo e estrondo mais naturais
             - se o download da atualização falhar, baixe o `sleep-my-angel.apk` aqui na release e instale por cima
           files: sleep-my-angel.apk
