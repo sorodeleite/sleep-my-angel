@@ -8,6 +8,7 @@ const appAudio = path.join(root, 'media', 'meditacao');
 const files = [
   'index.html',
   'privacy.html',
+  'avaliacao.html',
   'styles.css',
   'planner.css',
   'manifest.webmanifest',
