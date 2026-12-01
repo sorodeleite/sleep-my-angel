@@ -1,3 +1,4 @@
+(function () {
 
 var TO = "kauancosta507@gmail.com";
 var FEATS = ["library (playlists, busca e filtros)","meditações","scripts (quadro com notas e adesivos)","calendar (tarefinhas e adesivos)","estante (epub, pdf, txt)","modo texto do pdf","cookbook (receitinhas da noite)","afirmações com leitura em voz alta","contador com chuva","áudio em segundo plano","atualizar app"];
@@ -149,7 +150,7 @@ document.getElementById("copy").addEventListener("click",function(){
   }catch(x){fb()}
 });
 
-(function () {
+  (function () {
   const overlay = document.getElementById('evaluation-overlay');
   const open = document.getElementById('open-evaluation');
   const close = document.getElementById('close-evaluation');
@@ -175,4 +176,5 @@ document.getElementById("copy").addEventListener("click",function(){
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && !overlay.hidden) hide();
   });
+  })();
 })();
