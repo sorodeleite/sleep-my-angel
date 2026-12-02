@@ -173,6 +173,7 @@
               if (playback) stopPlayback('a leitura em voz alta não respondeu. Tente novamente');
             }
           }, 150);
+          if (playback) playback.nativeMonitor = monitor;
         }
       };
 
@@ -211,6 +212,7 @@
   function stopPlayback(message) {
     if (playback && playback.interval) clearInterval(playback.interval);
     if (playback && playback.nextTimeout) clearTimeout(playback.nextTimeout);
+    if (playback && playback.nativeMonitor) clearInterval(playback.nativeMonitor);
     playback = null;
     if (window.SleepTTS) window.SleepTTS.stop();
     else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
