@@ -1,10 +1,11 @@
-const CACHE = 'sleep-my-angel-v31';
+const CACHE = 'sleep-my-angel-v32';
 const SHELL = [
   './',
   './index.html',
   './privacy.html',
   './avaliacao.html',
   './styles.css',
+  './avaliacao.css',
   './planner.css',
   './manifest.webmanifest',
   './js/vendor/jszip.min.js',
@@ -15,6 +16,8 @@ const SHELL = [
   './js/utils.js',
   './js/track-name.js',
   './js/storage.js',
+  './js/backup.js',
+  './js/avaliacao.js',
   './js/sticker-manifest.js',
   './js/ambience.js',
   './js/keepalive.js',
@@ -34,9 +37,11 @@ const SHELL = [
   './js/calendar-events.js',
   './js/planner.js',
   './js/app.js',
+  './assets/icon/icon-180.png',
   './assets/icon/icon-192.png',
   './assets/icon/icon-512.png',
   './assets/images/default_meditacao.jpg',
+  './assets/icon/38f3b2b5d4fcc838e12253d7235e8e65.jpg',
   './assets/recips/leite_dos_sonhos.webp',
   './assets/recips/waffles.webp',
   './assets/recips/cookies.webp',
