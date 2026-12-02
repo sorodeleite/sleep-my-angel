@@ -175,13 +175,22 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: sleep my angel v${{ steps.version.outputs.version }} · beta
           body: |
-            sleep my angel · primeira beta pública\n\n            esta versão inaugura o canal beta oficial. algumas funções ainda podem apresentar falhas e serão aprimoradas com o feedback de quem testar. faça backups regulares.\n\n            **novidades e correções desta beta**
+            sleep my angel · primeira beta pública
 
-            - **contador** agora tem volume próprio da chuva, com slider e botões −/+, pra equilibrar a chuva com a meditação
-            - **player expandido** agora permite ajustar o volume até 200%, inclusive nas meditações e nos áudios importados
-            - **avaliação beta** ganhou um acesso direto no perfil, ao lado da política de privacidade
-            - **chuva com raios** refeita: som em estéreo, loop sem emenda e trovões com estalo e estrondo mais naturais
-            - se o download da atualização falhar, baixe o `sleep-my-angel.apk` aqui na release e instale por cima
-          files: sleep-my-angel.apk\n          prerelease: true\n          make_latest: false
+            esta versão inaugura o canal beta oficial. algumas funções ainda podem apresentar falhas e serão aprimoradas com o feedback de quem testar. faça backups regulares.
+
+            **novidades e correções desta beta**
+
+            - backup agora inclui também imagens e áudios usados nas páginas de scripts
+            - restauração mantém compatibilidade com backups anteriores
+            - timer usa o relógio real para não perder segundos quando o Android reduz a execução em segundo plano
+            - cache offline inclui os módulos e recursos necessários para abrir o app sem conexão
+            - removido um endpoint interno de diagnóstico do Pinterest que não era necessário
+            - área de atualizações agora acompanha também versões beta e mostra as notas da versão
+            - avaliação beta disponível no perfil para enviar feedback
+            - se a atualização automática falhar, baixe o `sleep-my-angel.apk` nesta página e instale por cima
+          files: sleep-my-angel.apk
+          prerelease: true
+          make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
