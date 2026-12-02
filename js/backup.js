@@ -144,11 +144,15 @@
     });
   }
 
+  let initialized = false;
+
   function init() {
+    if (initialized) return;
     const exportButton = document.getElementById('backup-export');
     const importButton = document.getElementById('backup-import');
     const input = document.getElementById('backup-file');
     if (!exportButton || !importButton || !input) return;
+    initialized = true;
     exportButton.addEventListener('click', async function () {
       exportButton.disabled = true;
       try {
@@ -180,4 +184,6 @@
   }
 
   document.addEventListener('DOMContentLoaded', init);
+  window.SMA = window.SMA || {};
+  window.SMA.Backup = { init: init };
 })();
