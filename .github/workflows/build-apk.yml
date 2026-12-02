@@ -188,6 +188,9 @@ jobs:
             - removido um endpoint interno de diagnóstico do Pinterest que não era necessário
             - área de atualizações agora acompanha também versões beta e mostra as notas da versão
             - avaliação beta disponível no perfil para enviar feedback
+            - atualizador valida a origem, os redirecionamentos, o SHA-256 e a assinatura do APK antes de instalar
+            - restauração de backups valida os dados antes da gravação e tenta recuperar o estado anterior se algo falhar
+            - servidor local limita os arquivos de áudio à pasta `audios`, incluindo proteção contra links simbólicos
             - se a atualização automática falhar, baixe o `sleep-my-angel.apk` nesta página e instale por cima
           files: sleep-my-angel.apk
           prerelease: true
