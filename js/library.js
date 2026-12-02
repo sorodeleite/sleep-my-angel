@@ -85,7 +85,8 @@
       }
       this.trackModal = SMA.select('#modal-track');
       this.editingTrack = null;
-      this.coverDraft = '';
+      this.coverDraft = null;
+      this.coverPreviewUrl = '';
       this.pendingAudioId = '';
       this.pendingAudioName = '';
     }
@@ -202,7 +203,7 @@
       if (!records.length) return;
       const existing = new Set(this.tracks.map((track) => track.id));
       records.forEach((record) => {
-        if (!record.blob || existing.has(record.id)) return;
+        if (!record.blob || record.kind === 'cover' || existing.has(record.id)) return;
         this.tracks.push(this.decorate({
           id: record.id,
           title: this.cleanTitle(record.name || 'áudio importado'),
@@ -242,6 +243,8 @@
         synth: Boolean(track.synth),
         originalSynth: Boolean(track.synth),
         cover: cover,
+        coverMediaType: track.coverMediaType || '',
+        coverMediaId: track.coverMediaId || '',
         originalCover: track.originalCover || cover,
         usingDefaultCover: track.usingDefaultCover != null
           ? Boolean(track.usingDefaultCover)
@@ -272,7 +275,15 @@
         if (override.artist !== undefined) {
           track.artist = override.artist || '';
         }
-        if (override.cover) {
+        if (override.coverMediaId) {
+          const mediaRecord = await SMA.audioStore.get(override.coverMediaId);
+          if (mediaRecord && mediaRecord.blob && mediaRecord.kind === 'cover') {
+            track.cover = SMA.audioStore.url(override.coverMediaId, mediaRecord.blob);
+            track.coverMediaType = mediaRecord.type || override.coverMediaType || '';
+            track.coverMediaId = override.coverMediaId;
+          }
+          track.usingDefaultCover = false;
+        } else if (override.cover) {
           track.cover = override.cover;
           track.usingDefaultCover = false;
         }
@@ -376,22 +387,25 @@
         self.coverInput?.click();
       });
 
+      SMA.select('#btn-track-video-cover')?.addEventListener('click', function () {
+        self.videoCoverInput?.click();
+      });
+
       SMA.select('#btn-track-replace')?.addEventListener('click', function () {
         self.audioReplaceInput?.click();
       });
 
       this.coverInput = SMA.select('#track-cover-input');
-      this.coverInput?.addEventListener('change', async function (event) {
+      this.videoCoverInput = SMA.select('#track-video-cover-input');
+      this.coverInput?.addEventListener('change', function (event) {
         const file = event.target.files && event.target.files[0];
         event.target.value = '';
-        if (!file) return;
-        try {
-          self.coverDraft = await SMA.readImageFile(file, 640, 0.84);
-          const preview = SMA.select('#track-cover-preview');
-          if (preview) preview.src = self.coverDraft;
-        } catch (error) {
-          SMA.toast('não consegui abrir essa imagem');
-        }
+        if (file) self.selectCoverMedia(file, 'image');
+      });
+      this.videoCoverInput?.addEventListener('change', function (event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (file) self.selectCoverMedia(file, 'video');
       });
 
       this.audioReplaceInput = SMA.select('#track-audio-input');
@@ -540,13 +554,25 @@
         cover.style.backgroundColor = track.color;
         cover.innerHTML = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>';
       } else {
-        const image = document.createElement('img');
-        image.className = 'cover-img' + (track.usingDefaultCover ? ' is-default-icon' : '');
-        image.src = track.cover;
-        image.alt = '';
-        image.loading = 'lazy';
-        if (track.usingDefaultCover) cover.classList.add('is-default-art');
-        cover.appendChild(image);
+        if (track.coverMediaType && track.coverMediaType.startsWith('video/')) {
+          const video = document.createElement('video');
+          video.className = 'cover-video';
+          video.src = track.cover;
+          video.muted = true;
+          video.loop = true;
+          video.autoplay = true;
+          video.playsInline = true;
+          video.setAttribute('aria-hidden', 'true');
+          cover.appendChild(video);
+        } else {
+          const image = document.createElement('img');
+          image.className = 'cover-img' + (track.usingDefaultCover ? ' is-default-icon' : '');
+          image.src = track.cover;
+          image.alt = '';
+          image.loading = 'lazy';
+          if (track.usingDefaultCover) cover.classList.add('is-default-art');
+          cover.appendChild(image);
+        }
       }
       card.appendChild(cover);
 
@@ -790,10 +816,53 @@
       return this.tracks.find(function (track) { return track.id === trackId; }) || null;
     }
 
+    selectCoverMedia(file, kind) {
+      const isVideo = kind === 'video';
+      const allowed = isVideo
+        ? ['video/mp4', 'video/webm']
+        : ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+      const maxSize = isVideo ? 30 * 1024 * 1024 : 15 * 1024 * 1024;
+      if (!allowed.includes(file.type)) {
+        SMA.toast(isVideo ? 'use um vídeo MP4 ou WebM' : 'use uma imagem JPG, PNG, WebP, GIF ou AVIF');
+        return;
+      }
+      if (file.size > maxSize) {
+        SMA.toast(isVideo ? 'o vídeo precisa ter até 30 MB' : 'a imagem precisa ter até 15 MB');
+        return;
+      }
+      this.clearCoverPreviewUrl();
+      this.coverDraft = { file: file, type: file.type, name: file.name };
+      this.coverPreviewUrl = URL.createObjectURL(file);
+      this.renderCoverPreview(this.coverPreviewUrl, file.type);
+    }
+
+    clearCoverPreviewUrl() {
+      if (this.coverPreviewUrl) URL.revokeObjectURL(this.coverPreviewUrl);
+      this.coverPreviewUrl = '';
+    }
+
+    renderCoverPreview(source, type) {
+      const container = SMA.select('#track-cover-preview');
+      if (!container) return;
+      container.textContent = '';
+      const media = document.createElement(type && type.startsWith('video/') ? 'video' : 'img');
+      if (media.tagName === 'VIDEO') {
+        media.muted = true;
+        media.loop = true;
+        media.autoplay = true;
+        media.playsInline = true;
+      } else {
+        media.alt = 'prévia da capa do áudio';
+      }
+      media.src = source;
+      container.appendChild(media);
+    }
+
     openTrackEditor(track) {
       if (!track) return;
       this.editingTrack = track;
-      this.coverDraft = '';
+      this.clearCoverPreviewUrl();
+      this.coverDraft = null;
       this.pendingAudioId = '';
       this.pendingAudioName = '';
       const titleInput = SMA.select('#track-title-input');
@@ -803,7 +872,7 @@
       const resetButton = SMA.select('#btn-track-reset');
       if (titleInput) titleInput.value = track.title;
       if (artistInput) artistInput.value = track.artist || '';
-      if (preview) preview.src = track.cover || this.defaultCover(track.category, track.id);
+      if (preview) this.renderCoverPreview(track.cover || this.defaultCover(track.category, track.id), track.coverMediaType || 'image/jpeg');
       if (label) {
         label.textContent = track.replaced
           ? 'áudio trocado por você'
@@ -821,7 +890,8 @@
 
     closeTrackEditor() {
       this.editingTrack = null;
-      this.coverDraft = '';
+      this.clearCoverPreviewUrl();
+      this.coverDraft = null;
       this.pendingAudioId = '';
       this.pendingAudioName = '';
       this.trackModal?.classList.remove('open');
@@ -844,9 +914,23 @@
         override.artist = artist;
       }
       if (this.coverDraft) {
-        track.cover = this.coverDraft;
-        track.usingDefaultCover = false;
-        override.cover = this.coverDraft;
+        try {
+          const previousCoverId = override.coverMediaId || track.coverMediaId;
+          const coverId = await SMA.audioStore.put(this.coverDraft.file, { kind: 'cover' });
+          const mediaRecord = await SMA.audioStore.get(coverId);
+          if (!mediaRecord || !mediaRecord.blob) throw new Error('falha ao verificar a mídia salva');
+          track.cover = SMA.audioStore.url(coverId, mediaRecord.blob);
+          track.coverMediaType = this.coverDraft.type;
+          track.coverMediaId = coverId;
+          track.usingDefaultCover = false;
+          override.coverMediaId = coverId;
+          override.coverMediaType = this.coverDraft.type;
+          delete override.cover;
+          if (previousCoverId && previousCoverId !== coverId) await SMA.audioStore.remove(previousCoverId);
+        } catch (error) {
+          SMA.toast('não consegui salvar a mídia. confira o espaço disponível.', 'error');
+          return;
+        }
       }
       if (this.pendingAudioId) {
         const record = await SMA.audioStore.get(this.pendingAudioId);
@@ -857,7 +941,6 @@
           track.synth = false;
           track.failedUrl = '';
           override.fileId = this.pendingAudioId;
-          override.cover = track.cover;
           override.title = track.title;
         }
       }
@@ -877,6 +960,7 @@
         if (override && override.fileId && override.fileId !== track.id) {
           await SMA.audioStore.remove(override.fileId);
         }
+        if (override && override.coverMediaId) await SMA.audioStore.remove(override.coverMediaId);
         await SMA.audioStore.remove(track.id);
         delete this.overrides[track.id];
         this.persistOverrides();
@@ -890,6 +974,7 @@
         return;
       }
       const previousOverride = this.overrides[track.id];
+      if (previousOverride && previousOverride.coverMediaId) await SMA.audioStore.remove(previousOverride.coverMediaId);
       if (previousOverride && previousOverride.fileId) {
         await SMA.audioStore.remove(previousOverride.fileId);
       }
@@ -899,6 +984,8 @@
       track.artist = track.originalArtist || '';
       track.fileName = track.originalFileName;
       track.cover = track.originalCover || this.defaultCover(track.category, track.id);
+      track.coverMediaType = '';
+      track.coverMediaId = '';
       track.usingDefaultCover = Boolean(CATEGORY_COVERS[track.category]);
       track.fileUrl = track.originalFileUrl;
       track.replaced = false;

@@ -204,35 +204,16 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: sleep my angel v${{ steps.version.outputs.version }} · beta
           body: |
-            sleep my angel · beta 5
+            sleep my angel · beta 7
 
-            esta versão reforça o isolamento dos arquivos locais, a segurança das requisições ao Pinterest e a proteção contra falhas de armazenamento e backups inválidos. continue fazendo backups regulares antes de testar versões beta.
+            **novidades desta versão**
 
-            esta versão inaugura o canal beta oficial. algumas funções ainda podem apresentar falhas e serão aprimoradas com o feedback de quem testar. faça backups regulares.
+            - capas de áudio agora aceitam imagens, adesivos, GIFs animados e vídeos MP4/WebM
+            - prévia de GIFs e vídeos na edição do áudio
+            - mídias personalizadas ficam salvas no aparelho e incluídas no backup
+            - capas em vídeo aparecem animadas nos cartões; o bloqueio de tela mantém os metadados compatíveis
 
-            **novidades e correções desta beta**
-
-            - aviso discreto quando uma nova atualização é encontrada, sem repetir a notificação da mesma versão
-            - editor de texto rico dos scripts higieniza conteúdo colado e HTML salvo, preservando a formatação segura
-
-            - backup agora inclui também imagens e áudios usados nas páginas de scripts
-            - restauração mantém compatibilidade com backups anteriores
-            - timer usa o relógio real para não perder segundos quando o Android reduz a execução em segundo plano
-            - cache offline inclui os módulos e recursos necessários para abrir o app sem conexão
-            - removido um endpoint interno de diagnóstico do Pinterest que não era necessário
-            - área de atualizações agora acompanha também versões beta e mostra as notas da versão
-            - avaliação beta disponível no perfil para enviar feedback
-            - atualizador valida a origem, os redirecionamentos, o SHA-256 e a assinatura do APK antes de instalar
-            - restauração de backups valida os dados antes da gravação e tenta recuperar o estado anterior se algo falhar
-            - servidor local limita os arquivos de áudio à pasta `audios`, incluindo proteção contra links simbólicos
-            - Pinterest agora valida cada redirecionamento HTTPS antes de seguir e não envia cookies da conta ao CDN de imagens
-            - seleção de pastas de áudio fica limitada a `audios/`, inclusive contra links simbólicos para fora da pasta
-            - FileProvider expõe somente a pasta privada de cache usada pelo instalador de atualizações
-            - backup do Android desativado para evitar cópias automáticas de dados privados fora do backup manual
-            - instalador interno usa a ação de instalação do Android e concede explicitamente acesso temporário ao APK verificado
-            - recorte da foto de perfil é salvo a partir da área exata exibida na prévia, respeitando zoom e posição
-            - falhas de gravação local deixam de ser tratadas como sucesso; falhas ao importar áudio e livros mostram aviso
-            - se a atualização automática falhar, baixe o `sleep-my-angel.apk` nesta página e instale por cima
+            continue fazendo backups regulares antes de testar versões beta.
           files: sleep-my-angel.apk
           prerelease: true
           make_latest: false

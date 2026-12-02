@@ -120,13 +120,14 @@
   }
 
   SMA.audioStore = {
-    put: function (file) {
-      const id = uniqueId('import');
+    put: function (file, options) {
+      const id = uniqueId(options && options.kind === 'cover' ? 'cover' : 'import');
       return transact(STORE_AUDIO, 'readwrite', function (store) {
         store.put({
           id: id,
           name: file.name,
           type: file.type,
+          kind: options && options.kind === 'cover' ? 'cover' : 'audio',
           size: file.size,
           added: Date.now(),
           blob: file
