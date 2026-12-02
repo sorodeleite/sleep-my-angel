@@ -72,8 +72,19 @@
   }
 
   function getVoices() {
-    if (!('speechSynthesis' in window)) return [];
-    availableVoices = window.speechSynthesis.getVoices() || [];
+    if (window.SleepTTS) {
+      try {
+        availableVoices = JSON.parse(window.SleepTTS.getVoices() || '[]').map(function (voice) {
+          return { voiceURI: voice.id, name: voice.name, lang: voice.lang, native: true };
+        });
+      } catch (error) {
+        availableVoices = [];
+      }
+    } else if ('speechSynthesis' in window) {
+      availableVoices = window.speechSynthesis.getVoices() || [];
+    } else {
+      return [];
+    }
     const select = elements.voice;
     if (!select) return availableVoices;
 
@@ -145,7 +156,8 @@
     if (playback && playback.interval) clearInterval(playback.interval);
     if (playback && playback.nextTimeout) clearTimeout(playback.nextTimeout);
     playback = null;
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (window.SleepTTS) window.SleepTTS.stop();
+    else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     if (elements.stop) elements.stop.hidden = true;
     if (elements.status) elements.status.textContent = message || 'reprodução pausada';
   }
@@ -494,12 +506,12 @@
 
     if ('speechSynthesis' in window) {
       getVoices();
-      window.speechSynthesis.addEventListener('voiceschanged', getVoices);
+      if (!window.SleepTTS) window.speechSynthesis.addEventListener('voiceschanged', getVoices);
       let voiceAttempts = 0;
       const refreshVoices = function () {
         getVoices();
         voiceAttempts += 1;
-        if (!availableVoices.length && voiceAttempts < 20) {
+        if ((!availableVoices.length || (window.SleepTTS && !window.SleepTTS.isReady())) && voiceAttempts < 30) {
           setTimeout(refreshVoices, 500);
         }
       };
