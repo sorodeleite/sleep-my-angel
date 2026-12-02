@@ -277,7 +277,7 @@
       throw new Error('Esse arquivo não parece ser um backup do Sleep My Angel.');
     }
     const manifestSize = manifestFile._data && Number(manifestFile._data.uncompressedSize);
-    if (Number.isFinite(manifestSize) && manifestSize > 16 * 1024 * 1024) {
+    if (Number.isFinite(manifestSize) && manifestSize > 64 * 1024 * 1024) {
       throw new Error('As informações do backup excedem o limite permitido.');
     }
 
