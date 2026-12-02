@@ -122,7 +122,7 @@
     } else if (state.hasUpdate) {
       setStatus(downloadedForLatest()
         ? 'v' + state.latest + ' baixada e pronta pra instalar. é só tocar em instalar agora.'
-        : 'nova versão v' + state.latest + ' disponível. o app atualiza por cima, sem desinstalar.', 'ready');
+        : (state.isPrerelease ? 'nova beta v' : 'nova versão v') + state.latest + ' disponível. o app atualiza por cima, sem desinstalar.', 'ready');
     } else if (state.latest) {
       setStatus(state.isPrerelease || String(state.current).indexOf('-') !== -1
         ? 'você está na versão beta mais recente (v' + state.current + ') ‧°'
@@ -181,7 +181,7 @@
       }
       paint();
       if (state.hasUpdate) {
-        SMA.toast('nova versão v' + state.latest + ' ‧ toque em atualizar');
+        SMA.toast((state.isPrerelease ? 'nova beta v' : 'nova versão v') + state.latest + ' ‧ toque em atualizar');
       }
     } catch (error) {
       const code = error && error.code;
