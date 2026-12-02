@@ -225,6 +225,49 @@
       return true;
     }
 
+    addToQueue(track) {
+      if (!track || track.isPlaylist) return;
+      if (this.index < 0 || !this.current()) {
+        this.setQueue([track], 0);
+        return;
+      }
+      const duplicate = this.queue.some((item, index) => index > this.index && item.id === track.id);
+      if (duplicate) {
+        this.emit('player:queue', { queue: this.queue.slice(), index: this.index });
+        return;
+      }
+      this.queue.push(track);
+      this.emit('player:queue', { queue: this.queue.slice(), index: this.index });
+    }
+
+    removeFromQueue(queueIndex) {
+      if (!Number.isInteger(queueIndex) || queueIndex <= this.index || queueIndex >= this.queue.length) return;
+      this.queue.splice(queueIndex, 1);
+      this.emit('player:queue', { queue: this.queue.slice(), index: this.index });
+    }
+
+    clearUpcoming() {
+      this.queue = this.queue.slice(0, this.index + 1);
+      this.emit('player:queue', { queue: this.queue.slice(), index: this.index });
+    }
+
+    stopAtQueueEnd() {
+      this.pause();
+      this.stopSynthTicker();
+      this.ambience.stop(0.2);
+      this.queue = [];
+      this.index = -1;
+      this.isSynth = false;
+      this.playing = false;
+      this.audio.removeAttribute('src');
+      this.audio.load();
+      this.emit('player:state', { playing: false });
+      this.emit('player:queue', { queue: [], index: -1 });
+      this.emit('player:queue-ended', {});
+      this.syncNative();
+      this.updateMediaState();
+    }
+
     setQueue(tracks, startIndex) {
       this.queue = Array.isArray(tracks) ? tracks.slice() : [];
       this.index = -1;
@@ -340,6 +383,10 @@
 
     next(fromEnd) {
       if (this.queue.length === 0) return;
+      if (fromEnd && this.index + 1 >= this.queue.length) {
+        this.stopAtQueueEnd();
+        return;
+      }
       if (this.shuffle && this.queue.length > 1) {
         let next = this.index;
         while (next === this.index) {
@@ -348,11 +395,8 @@
         this.playTrack(next);
         return;
       }
-      if (this.queue.length === 1 && fromEnd) {
-        this.playTrack(0);
-        return;
-      }
-      const next = this.index + 1 >= this.queue.length ? 0 : this.index + 1;
+      const next = this.index + 1;
+      if (next >= this.queue.length) return;
       this.playTrack(next);
     }
 
