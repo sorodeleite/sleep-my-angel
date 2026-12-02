@@ -134,7 +134,12 @@
       version: VERSION,
       createdAt: new Date().toISOString(),
       localStorage: local,
-      stores: stores
+      stores: stores,
+      databases: {
+        [SCRIPT_DB_NAME]: {
+          [SCRIPT_STORE]: scriptMedia
+        }
+      }
     }));
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 } });
     const fileName = 'sleep-my-angel-backup-' + new Date().toISOString().slice(0, 10) + '.zip';
