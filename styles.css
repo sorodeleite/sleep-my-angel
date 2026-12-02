@@ -6349,7 +6349,6 @@ html[data-theme="dark"] .planner-event { background:#302833; }
 html[data-theme="dark"] .planner-task.is-done span { color:#938895; }
 
 
-/* pequenos ajustes dos controles do perfil e dos componentes no tema escuro */
 .profile-info { position: relative; padding-right: 92px; }
 .profile-actions {
   position: absolute;
@@ -6455,7 +6454,6 @@ html[data-theme="dark"] .recipe-editor button {
 }
 
 
-/* refinamento do tema escuro: timer, moodboard e páginas de receitas */
 html[data-theme="dark"] .studio-field-label,
 html[data-theme="dark"] .milanote-board-head .studio-field-label {
   color: var(--text-main);
@@ -6537,12 +6535,10 @@ html[data-theme="dark"] #modal-recipe .btn-secondary {
   background: #332d38;
   border-color: #514657;
 }
-/* Scripts: meio Notion, meio Milanote */
 .scripts-root {
   min-height: 70vh;
 }
 
-/* visualização ampliada dos scripts */
 body.scripts-focus-mode .titlebar,
 body.scripts-focus-mode .top-mello-widget,
 body.scripts-focus-mode .nav-tabs,
