@@ -24,9 +24,9 @@
   let databasePromise = null;
 
   function openDatabase() {
-    if (!('indexedDB' in window)) return Promise.resolve(null);
+    if (!('indexedDB' in window)) return Promise.reject(new Error('O armazenamento local não está disponível neste dispositivo.'));
     if (!databasePromise) {
-      databasePromise = new Promise(function (resolve) {
+      databasePromise = new Promise(function (resolve, reject) {
         const request = indexedDB.open(DB_NAME, DB_VERSION);
         request.onupgradeneeded = function () {
           const database = request.result;
@@ -40,8 +40,14 @@
           resolve(request.result);
         };
         request.onerror = function () {
-          resolve(null);
+          reject(request.error || new Error('Não consegui abrir o armazenamento local.'));
         };
+        request.onblocked = function () {
+          reject(new Error('Feche outras telas do Sleep My Angel e tente novamente.'));
+        };
+      });
+      databasePromise.catch(function () {
+        databasePromise = null;
       });
     }
     return databasePromise;
@@ -49,37 +55,42 @@
 
   function transact(storeName, mode, action) {
     return openDatabase().then(function (database) {
-      if (!database) return null;
-      return new Promise(function (resolve) {
-        const transaction = database.transaction(storeName, mode);
+      return new Promise(function (resolve, reject) {
+        let transaction;
+        try {
+          transaction = database.transaction(storeName, mode);
+        } catch (error) {
+          reject(error);
+          return;
+        }
         const store = transaction.objectStore(storeName);
-        let result = null;
+        let result;
+        transaction.oncomplete = function () {
+          Promise.resolve(result).then(resolve, reject);
+        };
+        transaction.onerror = function () {
+          reject(transaction.error || new Error('Falha ao acessar os dados salvos.'));
+        };
+        transaction.onabort = function () {
+          reject(transaction.error || new Error('A operação no armazenamento foi interrompida.'));
+        };
         try {
           result = action(store);
         } catch (error) {
-          resolve(null);
-          return;
+          try { transaction.abort(); } catch (abortError) { void abortError; }
+          reject(error);
         }
-        transaction.oncomplete = function () {
-          resolve(result);
-        };
-        transaction.onerror = function () {
-          resolve(null);
-        };
-        transaction.onabort = function () {
-          resolve(null);
-        };
       });
     });
   }
 
   function requestResult(request) {
-    return new Promise(function (resolve) {
+    return new Promise(function (resolve, reject) {
       request.onsuccess = function () {
         resolve(request.result);
       };
       request.onerror = function () {
-        resolve(null);
+        reject(request.error || new Error('Não consegui ler os dados salvos.'));
       };
     });
   }
