@@ -902,7 +902,7 @@
           editor.focus();
           document.execCommand(docCmd.getAttribute('data-doc-cmd'), false, docCmd.getAttribute('data-doc-val') || null);
           if (page) {
-            page.docHtml = editor.innerHTML;
+            page.docHtml = sanitizeRichHtml(editor.innerHTML);
             persist();
           }
         }
