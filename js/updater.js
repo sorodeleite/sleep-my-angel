@@ -1,6 +1,6 @@
 (function () {
   const SMA = window.SMA;
-  const APP_VERSION = '1.10.0';
+  const APP_VERSION = '1.14.4';
   const CHECK_KEY = 'sma_last_update_check';
   const REPO_RELEASES = 'https://github.com/sorodeleite/sleep-my-angel/releases';
   const CHECK_INTERVAL = 12 * 60 * 60 * 1000;
@@ -183,7 +183,7 @@
       const code = error && error.code;
       const message = errorText(error);
       if (code === 'PRIVATE_REPO' || message.indexOf('404') !== -1 || message.indexOf('privado') !== -1) {
-        state.error = 'o repositório do app está privado, então o app não consegue checar sozinho. toque em "ver no github" pra abrir a página de releases, baixar o sleep-my-angel.apk e instalar por cima — suas notas, playlists e áudios continuam guardados.';
+        state.error = 'não encontrei uma versão publicada para consultar agora. tente novamente em instantes ou abra as releases do GitHub.';
       } else {
         state.error = 'não consegui verificar agora: ' + message + ' ‧ tente de novo em um minutinho ou abra o github.';
       }
