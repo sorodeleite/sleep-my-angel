@@ -71,7 +71,7 @@ precisa de **Node.js 22+**. pro APK, também de **JDK 21** e do Android SDK.
 
 ```bash
 git clone https://github.com/sorodeleite/sleep-my-angel.git
-cd "sleep my angel"
+cd sleep-my-angel
 npm install
 npm start
 ```
@@ -94,7 +94,7 @@ cd android
 ./gradlew assembleRelease
 ```
 
-no windows pode ser `gradlew.bat assembleRelease`. o apk assinado fica em `android/app/build/outputs/apk/release/app-release.apk`.
+no Windows, use `gradlew.bat assembleRelease`. A compilação de release exige uma chave privada de assinatura que não fica no repositório. Configure `android/keystore.properties` localmente com a sua chave privada; sem ela, o Gradle interrompe a compilação. Para builds automáticos, configure os quatro GitHub Actions secrets descritos abaixo.
 
 o `npm run cap:sync` roda o build do `www` e **copia as meditações de `media/meditacao/` para dentro do app**. é por isso que o apk tem uns 150 MB: sem elas, o celular não tem como tocar os arquivos. os originais em `audios/meditacao/` (qualidade cheia) continuam só na sua máquina e são usados pelo desktop e pelo site local.
 
@@ -140,7 +140,7 @@ js/updater.js      botão de atualizar o app
 js/vendor/         epub.js, JSZip, pdf.js e fflate pro leitor rodar offline
 scripts/           build da versão web, servidor local e preparo dos livros
 android/           projeto nativo em Capacitor
-android/keystore/  chave local de assinatura (nunca versionar)
+android/keystore/  chave privada local (nunca versionar nem compartilhar)
 index.html         shell compartilhado entre desktop, android e web
 main.js            processo principal do Electron
 preload.js         ponte segura do Electron
