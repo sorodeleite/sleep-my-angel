@@ -107,8 +107,12 @@
       if (scriptDatabase.objectStoreNames.contains(SCRIPT_STORE)) {
         const transaction = scriptDatabase.transaction(SCRIPT_STORE, 'readonly');
         const store = transaction.objectStore(SCRIPT_STORE);
-        const keys = await requestValue(store.getAllKeys());
-        const blobs = await requestValue(store.getAll());
+        const results = await Promise.all([
+          requestValue(store.getAllKeys()),
+          requestValue(store.getAll())
+        ]);
+        const keys = results[0];
+        const blobs = results[1];
         for (let index = 0; index < keys.length; index += 1) {
           scriptMedia.push({
             id: keys[index],
