@@ -6929,3 +6929,34 @@ html[data-theme="dark"] #modal-recipe .btn-secondary {
     padding: 12px 12px 20px 12px;
   }
 }
+
+
+.backup-panel {
+  margin: 12px 0 4px;
+  padding: 12px;
+  border: 1px solid rgba(190, 170, 180, 0.35);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.45);
+}
+.backup-panel > p {
+  margin: 0 0 9px;
+  color: var(--text-primary, #5c5157);
+  font-size: 12px;
+  font-weight: 600;
+}
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.backup-actions button {
+  flex: 1;
+  min-width: 120px;
+}
+.backup-panel small {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-muted, #9a8e95);
+  font-size: 10px;
+  line-height: 1.45;
+}
