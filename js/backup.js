@@ -1,11 +1,17 @@
 (function () {
   const DB_NAME = 'sleep-my-angel';
+  const DB_VERSION = 4;
   const STORES = ['imported-audio', 'imported-books', 'offline-docs', 'mood-boards', 'mood-folders', 'mood-pins', 'mood-images', 'shift-images'];
   const VERSION = 1;
 
   function openDatabase() {
     return new Promise(function (resolve, reject) {
-      const request = indexedDB.open(DB_NAME);
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = function () {
+        STORES.forEach(function (name) {
+          if (!request.result.objectStoreNames.contains(name)) request.result.createObjectStore(name, { keyPath: 'id' });
+        });
+      };
       request.onsuccess = function () { resolve(request.result); };
       request.onerror = function () { reject(request.error); };
     });
