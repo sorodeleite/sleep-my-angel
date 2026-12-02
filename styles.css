@@ -1975,6 +1975,15 @@ body {
   opacity: 1;
 }
 
+.music-card.is-playlist .card-edit {
+  right: 46px;
+  opacity: 0;
+}
+
+.music-card.is-playlist:hover .card-edit {
+  opacity: 1;
+}
+
 .card-edit:hover {
   color: var(--accent-pink-text);
 }
