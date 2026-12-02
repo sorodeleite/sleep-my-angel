@@ -214,7 +214,10 @@ jobs:
 
             **correção desta versão**
 
-            - o atualizador agora compara as versões de todas as releases publicadas e escolhe a maior versão semântica, em vez de confiar na ordem retornada pela API do GitHub.
+            - leitura em voz alta das afirmações corrigida no Android: o app agora utiliza o mecanismo nativo de síntese de voz, com espera pela inicialização, seleção de voz e controle de volume.
+            - o mecanismo nativo tenta alternativas de idioma quando o aparelho não possui uma voz pt-BR instalada.
+            - reprodução contínua das playlists de afirmações acompanha o término de cada fala e encerra os temporizadores corretamente.
+            - o atualizador compara as versões de todas as releases publicadas e escolhe a maior versão semântica.
 
             **novidades desta versão**
 
