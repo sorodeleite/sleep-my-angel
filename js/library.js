@@ -984,6 +984,8 @@
       track.artist = track.originalArtist || '';
       track.fileName = track.originalFileName;
       track.cover = track.originalCover || this.defaultCover(track.category, track.id);
+      track.coverMediaType = '';
+      track.coverMediaId = '';
       track.usingDefaultCover = Boolean(CATEGORY_COVERS[track.category]);
       track.fileUrl = track.originalFileUrl;
       track.replaced = false;
