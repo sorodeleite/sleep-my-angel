@@ -32,6 +32,16 @@ function copyDirectory(name, destination) {
     filter: function (file) {
       if (/\.(azw3|azw|mobi|prc)$/i.test(file)) return false;
       if (/assets[\\/]books[\\/]texto[\\/].*\.txt$/i.test(file)) return false;
+      if (/assets[\\/]readme-photos[\\/]/i.test(file) && path.basename(file) !== 'readme-photos') {
+        const appImages = new Set([
+          'tumblr_095bd1f9adbbfc70eabb0168b575af87_0802485b_1280.jpg',
+          'tumblr_3627acec240809122de5d5afa6912f5b_16b02d5f_1280.webp',
+          'tumblr_91662fd1300010d18e42efd98b8460b6_324119a2_1280.jpg',
+          'tumblr_bd8e9efc0a9c6fd799342197e304508b_3adc1fa5_1280.jpg',
+          'tumblr_db6ab36987b578f88c6ed96f4578a05c_fcb8ffe3_400.png'
+        ]);
+        if (!appImages.has(path.basename(file))) return false;
+      }
       return true;
     }
   });

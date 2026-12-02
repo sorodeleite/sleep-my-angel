@@ -55,6 +55,87 @@
     return SMA.escapeHTML ? SMA.escapeHTML(value) : String(value || '');
   }
 
+  function sanitizeRichHtml(value) {
+    const source = String(value == null ? '' : value);
+    const allowed = new Set(['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'H1', 'H2', 'H3', 'H4', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'A', 'IMG', 'HR', 'PRE', 'CODE', 'SPAN', 'DIV']);
+    const blocked = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'MATH', 'TEMPLATE', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'OPTION', 'VIDEO', 'AUDIO', 'SOURCE', 'LINK', 'META', 'BASE']);
+    let parsed;
+    try {
+      parsed = new DOMParser().parseFromString(source, 'text/html');
+    } catch (error) {
+      return esc(source);
+    }
+    const output = document.createElement('div');
+
+    function safeUrl(raw, image) {
+      const value = String(raw || '').trim();
+      if (!value || /^\s*javascript:/i.test(value) || /^\s*vbscript:/i.test(value)) return '';
+      if (image && /^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(value)) return value;
+      try {
+        const url = new URL(value, document.baseURI);
+        if (url.protocol === 'https:' || url.protocol === 'http:' || (!image && url.protocol === 'mailto:')) return url.href;
+      } catch (error) {}
+      return '';
+    }
+
+    function copyChildren(sourceNode, targetNode) {
+      Array.from(sourceNode.childNodes).forEach(function (child) {
+        if (child.nodeType === 3) {
+          targetNode.appendChild(document.createTextNode(child.nodeValue || ''));
+          return;
+        }
+        if (child.nodeType !== 1) return;
+        const tag = child.tagName.toUpperCase();
+        if (blocked.has(tag)) return;
+        if (!allowed.has(tag)) {
+          copyChildren(child, targetNode);
+          return;
+        }
+        const clean = document.createElement(tag.toLowerCase());
+        if (tag === 'A') {
+          const href = safeUrl(child.getAttribute('href'), false);
+          if (href) {
+            clean.setAttribute('href', href);
+            if (/^https?:/i.test(href)) {
+              clean.setAttribute('target', '_blank');
+              clean.setAttribute('rel', 'noopener noreferrer');
+            }
+          }
+          const title = child.getAttribute('title');
+          if (title) clean.setAttribute('title', title.slice(0, 240));
+        } else if (tag === 'IMG') {
+          const src = safeUrl(child.getAttribute('src'), true);
+          if (!src) return;
+          clean.setAttribute('src', src);
+          clean.setAttribute('alt', (child.getAttribute('alt') || '').slice(0, 240));
+          const title = child.getAttribute('title');
+          if (title) clean.setAttribute('title', title.slice(0, 240));
+        }
+        targetNode.appendChild(clean);
+        if (tag !== 'IMG' && tag !== 'BR' && tag !== 'HR') copyChildren(child, clean);
+      });
+    }
+
+    copyChildren(parsed.body, output);
+    return output.innerHTML;
+  }
+
+  function insertSafeEditorPaste(event, editor) {
+    if (!event.clipboardData) return false;
+    event.preventDefault();
+    const html = event.clipboardData.getData('text/html');
+    const plain = event.clipboardData.getData('text/plain');
+    const safe = html ? sanitizeRichHtml(html) : '';
+    if (safe) document.execCommand('insertHTML', false, safe);
+    else if (plain) document.execCommand('insertText', false, plain);
+    const page = activePage();
+    if (page) {
+      page.docHtml = sanitizeRichHtml(editor.innerHTML);
+      persist();
+    }
+    return true;
+  }
+
   function toast(msg) {
     if (typeof SMA.toast === 'function') SMA.toast(msg);
   }
@@ -183,6 +264,13 @@
   function migratePages(pages) {
     let changed = false;
     pages.forEach(function (page) {
+      if (typeof page.docHtml === 'string') {
+        const safeHtml = sanitizeRichHtml(page.docHtml);
+        if (safeHtml !== page.docHtml) {
+          page.docHtml = safeHtml;
+          changed = true;
+        }
+      }
       (page.cards || []).forEach(function (card) {
         if (card && card.type === 'sticker') {
           const next = fixStickerPath(card.src);
@@ -704,7 +792,7 @@
             + '          <button type="button" data-doc-cmd="formatBlock" data-doc-val="BLOCKQUOTE" title="citação">❝ citação</button>'
             + '          <button type="button" class="scripts-doc-copy" data-sc-act="copy-doc">copiar texto</button>'
             + '        </div>'
-            + '        <div class="scripts-doc-editor" id="scripts-doc-editor" contenteditable="true" data-placeholder="escreva ou cole seu script estilo notion aqui...">' + (page.docHtml || '') + '</div>'
+            + '        <div class="scripts-doc-editor" id="scripts-doc-editor" contenteditable="true" data-placeholder="escreva ou cole seu script estilo notion aqui...">' + sanitizeRichHtml(page.docHtml || '') + '</div>'
             + '      </section>'
           : '')
       + (mode !== 'pagina'
@@ -814,7 +902,7 @@
           editor.focus();
           document.execCommand(docCmd.getAttribute('data-doc-cmd'), false, docCmd.getAttribute('data-doc-val') || null);
           if (page) {
-            page.docHtml = editor.innerHTML;
+            page.docHtml = sanitizeRichHtml(editor.innerHTML);
             persist();
           }
         }
@@ -978,7 +1066,7 @@
         return;
       }
       if (target.id === 'scripts-doc-editor') {
-        page.docHtml = target.innerHTML;
+        page.docHtml = sanitizeRichHtml(target.innerHTML);
         persist();
         return;
       }
@@ -1051,6 +1139,11 @@
     });
 
     document.addEventListener('paste', function (event) {
+      const activeEditor = document.activeElement;
+      if (activeEditor && activeEditor.id === 'scripts-doc-editor') {
+        insertSafeEditorPaste(event, activeEditor);
+        return;
+      }
       const pane = document.getElementById('tab-scripts');
       if (!pane || !pane.classList.contains('active')) return;
       const activeEl = document.activeElement;
