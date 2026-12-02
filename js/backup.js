@@ -13,7 +13,8 @@
         });
       };
       request.onsuccess = function () { resolve(request.result); };
-      request.onerror = function () { reject(request.error); };
+      request.onerror = function () { reject(request.error || new Error('Não consegui abrir os dados do aplicativo.')); };
+      request.onblocked = function () { reject(new Error('Feche outras telas do Sleep My Angel e tente novamente.')); };
     });
   }
 
@@ -52,7 +53,7 @@
     if (value && typeof value === 'object') {
       if (typeof value.__smaBlob === 'string') {
         const file = zip.file(value.__smaBlob);
-        if (!file) throw new Error('O backup está incompleto.');
+        if (!file) throw new Error('O backup está incompleto: um arquivo interno não foi encontrado.');
         return new Blob([await file.async('uint8array')], { type: value.type || '' });
       }
       const result = {};
@@ -68,18 +69,21 @@
     const database = await openDatabase();
     const stores = {};
     const counter = { value: 0 };
-    for (const name of STORES) {
-      if (!database.objectStoreNames.contains(name)) {
-        stores[name] = [];
-        continue;
+    try {
+      for (const name of STORES) {
+        if (!database.objectStoreNames.contains(name)) {
+          stores[name] = [];
+          continue;
+        }
+        const transaction = database.transaction(name, 'readonly');
+        const records = await requestValue(transaction.objectStore(name).getAll());
+        const encoded = [];
+        for (const record of records) encoded.push(await encodeValue(record, zip, counter));
+        stores[name] = encoded;
       }
-      const transaction = database.transaction(name, 'readonly');
-      const records = await requestValue(transaction.objectStore(name).getAll());
-      const encoded = [];
-      for (const record of records) encoded.push(await encodeValue(record, zip, counter));
-      stores[name] = encoded;
+    } finally {
+      database.close();
     }
-    database.close();
     const local = {};
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
@@ -93,53 +97,67 @@
       stores: stores
     }));
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 } });
-    const file = new File([blob], 'sleep-my-angel-backup-' + new Date().toISOString().slice(0, 10) + '.zip', { type: 'application/zip' });
-    if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+    const fileName = 'sleep-my-angel-backup-' + new Date().toISOString().slice(0, 10) + '.zip';
+    const file = new File([blob], fileName, { type: 'application/zip' });
+    if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
       await navigator.share({ files: [file], title: 'Backup do Sleep My Angel' });
-      return;
+      return 'shared';
     }
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = file.name;
+    link.download = fileName;
+    link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
     link.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    return 'download';
   }
 
   async function importBackup(file) {
-    if (!window.JSZip || !file) throw new Error('Escolha um arquivo de backup válido.');
+    if (!window.JSZip || !file) throw new Error('Escolha um arquivo de backup .zip.');
     const zip = await JSZip.loadAsync(file);
     const manifestFile = zip.file('backup.json');
     if (!manifestFile) throw new Error('Esse arquivo não parece ser um backup do Sleep My Angel.');
-    const manifest = JSON.parse(await manifestFile.async('string'));
-    if (manifest.format !== 'sleep-my-angel-backup' || manifest.version !== VERSION || !manifest.stores) {
+    let manifest;
+    try {
+      manifest = JSON.parse(await manifestFile.async('string'));
+    } catch (error) {
+      throw new Error('Não consegui ler as informações deste backup. O arquivo pode estar danificado.');
+    }
+    if (!manifest || manifest.format !== 'sleep-my-angel-backup' || !Number.isInteger(manifest.version) || manifest.version < 1 || manifest.version > VERSION || !manifest.stores) {
       throw new Error('Esse backup não é compatível com esta versão do aplicativo.');
     }
     const restored = {};
     for (const name of STORES) {
-      const records = manifest.stores[name];
-      if (!Array.isArray(records)) throw new Error('O backup está incompleto.');
+      const records = manifest.stores[name] || [];
+      if (!Array.isArray(records)) throw new Error('O backup está incompleto na seção ' + name + '.');
       restored[name] = [];
       for (const record of records) restored[name].push(await decodeValue(record, zip));
     }
+
     const database = await openDatabase();
-    await new Promise(function (resolve, reject) {
-      const transaction = database.transaction(STORES.filter(name => database.objectStoreNames.contains(name)), 'readwrite');
-      for (const name of STORES) {
-        if (!database.objectStoreNames.contains(name)) continue;
-        const store = transaction.objectStore(name);
-        store.clear();
-        restored[name].forEach(record => store.put(record));
-      }
-      transaction.oncomplete = resolve;
-      transaction.onerror = function () { reject(transaction.error); };
-      transaction.onabort = function () { reject(transaction.error); };
-    });
-    database.close();
+    try {
+      await new Promise(function (resolve, reject) {
+        const availableStores = STORES.filter(function (name) { return database.objectStoreNames.contains(name); });
+        const transaction = database.transaction(availableStores, 'readwrite');
+        availableStores.forEach(function (name) {
+          const store = transaction.objectStore(name);
+          store.clear();
+          restored[name].forEach(function (record) { store.put(record); });
+        });
+        transaction.oncomplete = resolve;
+        transaction.onerror = function () { reject(transaction.error || new Error('Falha ao gravar os dados restaurados.')); };
+        transaction.onabort = function () { reject(transaction.error || new Error('A restauração foi interrompida.')); };
+      });
+    } finally {
+      database.close();
+    }
+
+    const restoredLocal = manifest.localStorage && typeof manifest.localStorage === 'object' ? manifest.localStorage : {};
     localStorage.clear();
-    Object.entries(manifest.localStorage || {}).forEach(function (entry) {
+    Object.entries(restoredLocal).forEach(function (entry) {
       localStorage.setItem(entry[0], entry[1]);
     });
   }
@@ -153,32 +171,46 @@
     const input = document.getElementById('backup-file');
     if (!exportButton || !importButton || !input) return;
     initialized = true;
+
     exportButton.addEventListener('click', async function () {
       exportButton.disabled = true;
+      exportButton.textContent = 'preparando...';
       try {
-        await exportBackup();
-        if (window.SMA) SMA.toast('backup preparado com sucesso 𖹭');
+        const result = await exportBackup();
+        if (window.SMA) SMA.toast(result === 'shared' ? 'backup pronto! escolha onde guardar ou enviar 𖹭' : 'download do backup iniciado 𖹭');
       } catch (error) {
-        if (error && error.name !== 'AbortError' && window.SMA) SMA.toast(error.message || 'não consegui criar o backup');
+        if (error && error.name !== 'AbortError' && window.SMA) SMA.toast(error.message || 'não consegui criar o backup', 'error');
       } finally {
         exportButton.disabled = false;
+        exportButton.textContent = 'exportar backup';
       }
     });
-    importButton.addEventListener('click', function () { input.click(); });
+
+    importButton.addEventListener('click', function () {
+      input.value = '';
+      input.click();
+    });
+
     input.addEventListener('change', async function () {
       const file = input.files && input.files[0];
-      input.value = '';
       if (!file) return;
-      if (!window.confirm('Importar este backup vai substituir os dados atuais do Sleep My Angel. Faça um backup do estado atual antes de continuar. Deseja prosseguir?')) return;
       importButton.disabled = true;
+      importButton.textContent = 'lendo arquivo...';
       try {
+        if (!/\.zip$/i.test(file.name) && file.type && !/zip|octet-stream/i.test(file.type)) {
+          throw new Error('Escolha o arquivo .zip criado pelo Sleep My Angel.');
+        }
+        const confirmed = window.confirm('O arquivo "' + file.name + '" será importado e substituirá os dados atuais do Sleep My Angel. Deseja continuar?');
+        if (!confirmed) return;
         await importBackup(file);
-        window.alert('Backup restaurado. O aplicativo será atualizado agora.');
+        window.alert('Backup importado com sucesso! O Sleep My Angel será reiniciado para carregar seus dados.');
         window.location.reload();
       } catch (error) {
-        if (window.SMA) SMA.toast(error.message || 'não consegui restaurar o backup');
+        window.alert(error.message || 'Não consegui importar este backup.');
       } finally {
+        input.value = '';
         importButton.disabled = false;
+        importButton.textContent = 'importar backup';
       }
     });
   }
