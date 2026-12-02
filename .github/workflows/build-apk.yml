@@ -93,6 +93,7 @@ jobs:
           node --check pinterest-main.js
 
       - name: Configure private Android signing key
+        if: github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -173,23 +174,28 @@ jobs:
           test -s www/assets/audio-manifest.json
 
       - name: Sync Capacitor
+        if: github.event_name != 'pull_request'
         run: npx cap sync android
 
       - name: Build signed APK
+        if: github.event_name != 'pull_request'
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
       - name: Copy APK
+        if: github.event_name != 'pull_request'
         run: cp android/app/build/outputs/apk/release/app-release.apk sleep-my-angel.apk
 
       - name: Verify signature
+        if: github.event_name != 'pull_request'
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs sleep-my-angel.apk
 
       - name: Upload APK artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: sleep-my-angel-apk
