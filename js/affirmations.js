@@ -76,47 +76,69 @@
     availableVoices = window.speechSynthesis.getVoices() || [];
     const select = elements.voice;
     if (!select) return availableVoices;
-    const previous = select.value;
-    select.textContent = '';
+
+    const savedVoice = SMA.readJSON('sma_affirmation_voice', '__default__');
+    const previous = select.value || savedVoice;
     const portuguese = availableVoices.filter(function (voice) {
       return voice.lang && voice.lang.toLowerCase().startsWith('pt');
     });
     const options = portuguese.length ? portuguese : availableVoices;
+    select.textContent = '';
+
+    const defaultOption = document.createElement('option');
+    defaultOption.value = '__default__';
+    defaultOption.textContent = 'voz padrão do aparelho';
+    select.appendChild(defaultOption);
+
     options.forEach(function (voice) {
       const option = document.createElement('option');
       option.value = voice.voiceURI;
       option.textContent = voice.name + (voice.lang ? ' · ' + voice.lang : '');
       select.appendChild(option);
     });
-    if (options.some(function (voice) { return voice.voiceURI === previous; })) select.value = previous;
+
+    const hasPrevious = Array.from(select.options).some(function (option) {
+      return option.value === previous;
+    });
+    select.value = hasPrevious ? previous : '__default__';
+    if (!hasPrevious && previous !== '__default__') {
+      SMA.writeJSON('sma_affirmation_voice', '__default__');
+    }
     return availableVoices;
   }
 
   function selectedVoice() {
     const value = elements.voice && elements.voice.value;
+    if (!value || value === '__default__') return null;
     return availableVoices.find(function (voice) { return voice.voiceURI === value; }) || null;
   }
 
   function speak(text, onEnd) {
-    if (!('speechSynthesis' in window)) {
-      SMA.toast('seu aparelho não disponibilizou leitura em voz alta');
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      SMA.toast('a leitura em voz alta não está disponível neste aparelho');
       if (onEnd) onEnd();
       return;
     }
-    window.speechSynthesis.cancel();
+
+    const synthesis = window.speechSynthesis;
+    synthesis.cancel();
+    getVoices();
+
     const utterance = new SpeechSynthesisUtterance(String(text).replace(/^“|”$/g, ''));
-    utterance.lang = 'pt-BR';
-    utterance.rate = 0.84;
-    utterance.pitch = 0.95;
+    const voice = selectedVoice();
+    utterance.lang = voice && voice.lang ? voice.lang : 'pt-BR';
+    utterance.rate = 0.9;
+    utterance.pitch = 1;
     utterance.volume = Math.max(0, Math.min(1, affirmationVolume));
-    utterance.voice = selectedVoice() || availableVoices.find(function (voice) {
-      return voice.lang && voice.lang.toLowerCase().startsWith('pt');
-    }) || null;
+    if (voice) utterance.voice = voice;
+
     if (onEnd) {
       utterance.onend = onEnd;
-      utterance.onerror = onEnd;
+      utterance.onerror = function () {
+        if (playback) stopPlayback('não foi possível continuar a leitura em voz alta');
+      };
     }
-    window.speechSynthesis.speak(utterance);
+    synthesis.speak(utterance);
   }
 
   function stopPlayback(message) {
@@ -473,6 +495,18 @@
     if ('speechSynthesis' in window) {
       getVoices();
       window.speechSynthesis.addEventListener('voiceschanged', getVoices);
+      let voiceAttempts = 0;
+      const refreshVoices = function () {
+        getVoices();
+        voiceAttempts += 1;
+        if (!availableVoices.length && voiceAttempts < 20) {
+          setTimeout(refreshVoices, 500);
+        }
+      };
+      setTimeout(refreshVoices, 250);
+      elements.voice?.addEventListener('change', function () {
+        SMA.writeJSON('sma_affirmation_voice', elements.voice.value || '__default__');
+      });
     } else {
       if (elements.speak) {
         elements.speak.checked = false;
