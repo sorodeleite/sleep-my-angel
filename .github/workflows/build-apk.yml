@@ -204,14 +204,15 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: sleep my angel v${{ steps.version.outputs.version }} · beta
           body: |
-            sleep my angel · beta 8
+            sleep my angel · beta 9
 
             **novidades desta versão**
 
-            - aviso discreto de nova atualização ao abrir o aplicativo
-            - verificação automática em toda abertura do app
-            - o aviso aparece sempre que houver uma versão nova, mesmo que já tenha sido mostrado antes
-            - a verificação manual continua disponível na área de atualizações, sem disparar o aviso de abertura
+            - a aparência dos emojis iPhone agora usa a mesma fonte Apple Emoji do Little Pause também na página de scripts estilo Milanote
+            - emojis digitados, colados e já salvos seguem a aparência selecionada no coração
+            - novo botão **aumentar tela** na página de scripts
+            - a visualização ampliada esconde o cabeçalho do app, Mood, Sleep Goal, abas e player para dar mais espaço ao script
+            - botão para voltar à visualização normal
 
             continue fazendo backups regulares antes de testar versões beta.
           files: sleep-my-angel.apk
