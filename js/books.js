@@ -1504,7 +1504,6 @@
     reader.pages = pdf.numPages;
     reader.page = SMA.clamp(Number(saved.page) || 1, 1, pdf.numPages);
 
-    // pdf de scanner não tem texto: aí o botão de texto nem aparece
     reader.pdfHasText = await SMA.pdfText.hasSelectableText(pdf);
     paintTextModeButton();
 
