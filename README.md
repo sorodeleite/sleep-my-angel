@@ -64,24 +64,72 @@ Uma atualização normal deve ser assinada com a mesma chave da versão instalad
 O APK é distribuído pelas Releases deste repositório. O Android pode exibir avisos ao instalar aplicativos baixados fora da Play Store; confira se o arquivo veio deste repositório antes de continuar. O app não precisa de uma conta para funcionar. Veja o que é armazenado no aparelho e quais integrações externas são usadas na [**Política de Privacidade**](https://github.com/sorodeleite/sleep-my-angel/blob/main/PRIVACY.md).
 <br />
 
-### como rodar no computador
+### como usar no computador (Windows)
 
-precisa de **Node.js 22+**. pro APK, também de **JDK 21** e do Android SDK.
+Você pode abrir o **Sleep My Angel como um programa normal do Windows**. Não precisa instalar Android Studio nem configurar nada de Android para isso.
 
-```bash
-git clone https://github.com/sorodeleite/sleep-my-angel.git
-cd sleep-my-angel
+#### 1. instalar o Node.js
+
+O app precisa do **Node.js 22.12 ou mais recente** para preparar e abrir os arquivos.
+
+1. Entre em [nodejs.org](https://nodejs.org/).
+2. Baixe a versão **LTS** para Windows.
+3. Abra o instalador que foi baixado.
+4. Pode manter as opções padrão e clicar em **Next** até chegar em **Install**.
+5. Quando terminar, feche e abra novamente qualquer janela do Terminal que estiver aberta.
+
+Para conferir se instalou, abra o menu Iniciar, procure por **PowerShell** e digite:
+
+```powershell
+node -v
+npm -v
+```
+
+Se os dois comandos mostrarem números de versão, está tudo certo. O primeiro precisa mostrar **v22.12.0 ou superior**.
+
+#### 2. baixar o Sleep My Angel
+
+1. Abra a página do projeto: [Sleep My Angel no GitHub](https://github.com/sorodeleite/sleep-my-angel).
+2. Clique no botão verde **Code**.
+3. Escolha **Download ZIP**.
+4. Quando o download terminar, abra a pasta **Downloads**.
+5. Clique com o botão direito no arquivo ZIP e escolha **Extrair Tudo**.
+6. Abra a pasta extraída. Entre na pasta do projeto — é nela que você verá arquivos como `package.json` e `abrir-app.bat`.
+
+> Não abra o arquivo ZIP sem extrair. O app precisa ficar em uma pasta normal do computador.
+
+#### 3. abrir o aplicativo
+
+Dentro da pasta do projeto, dê **dois cliques em `abrir-app.bat`**.
+
+- Na primeira vez, uma janela preta pode aparecer enquanto o Windows instala as dependências. Isso é normal; aguarde terminar.
+- Depois, o Sleep My Angel deve abrir em sua própria janela.
+- Nas próximas vezes, basta dar dois cliques em `abrir-app.bat` novamente.
+
+É necessário estar conectado à internet na primeira abertura para baixar as dependências. Depois, alguns recursos ainda podem precisar de internet para carregar conteúdos externos.
+
+#### se preferir abrir pelo Terminal
+
+Na pasta do projeto, clique na barra de endereço do Explorador de Arquivos, digite `powershell` e pressione Enter. Na janela que abrir, execute:
+
+```powershell
 npm install
 npm start
 ```
 
-ou dá dois cliques em **`abrir-app.bat`**. pra abrir a versão web:
+O comando `npm install` instala as dependências (normalmente só precisa ser feito na primeira vez). O comando `npm start` abre o aplicativo.
 
-```bash
+#### abrir a versão no navegador
+
+Se quiser testar a versão web em vez da janela do programa, abra o PowerShell na pasta do projeto e execute:
+
+```powershell
 npm run web
 ```
 
-ela sobe em `http://127.0.0.1:4173` e usa os áudios da pasta `audios/` quando eles existem.
+Ela abre no navegador em `http://127.0.0.1:4173`. Para encerrar, volte à janela do PowerShell e pressione **Ctrl + C**.
+
+**Importante:** abrir o app no Windows e gerar um APK Android são coisas diferentes. Para apenas usar o app no computador, você só precisa seguir os passos acima — não precisa de JDK, Android Studio ou chave de assinatura.
 
 <br />
 
