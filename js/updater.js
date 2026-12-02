@@ -177,10 +177,8 @@
       if (result.currentVersion) state.current = result.currentVersion;
       state.progress = 0;
       localStorage.setItem(CHECK_KEY, String(Date.now()));
-      if (state.hasUpdate && result.downloaded) {
-        state.downloaded = true;
-        state.downloadedVersion = state.latest;
-      }
+      state.downloaded = Boolean(result.downloaded);
+      state.downloadedVersion = state.downloaded ? state.latest : '';
       paint();
       if (state.hasUpdate) {
         SMA.toast((state.isPrerelease ? 'nova beta v' : 'nova versão v') + state.latest + ' ‧ toque em atualizar');
