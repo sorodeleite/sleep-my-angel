@@ -41,15 +41,28 @@ leia a [**Política de Privacidade**](https://github.com/sorodeleite/sleep-my-an
 
 <br />
 
-### como instalar no celular
+### baixar e instalar no Android
 
-1. vai na aba de [**Releases**](https://github.com/sorodeleite/sleep-my-angel/releases).
-2. baixa o `sleep-my-angel.apk`.
-3. abre no celular e confirma a instalação (se pedir, autoriza "instalar de fontes desconhecidas").
-4. pronto, o app aparece na sua tela inicial.
+O jeito mais simples de usar o **Sleep My Angel** é baixar o APK pronto. Você não precisa instalar Node.js, Android Studio ou qualquer ferramenta de programação.
 
-pra atualizar depois, é só tocar em **atualizar app** no cartão do perfil. ele procura a release nova, baixa e instala por cima — suas coisas continuam onde estão. se o Android pedir pra liberar a instalação, ativa "instalar apps desconhecidos" pro sleep my angel uma vez.
+1. Abra a página de [**Releases / versões disponíveis**](https://github.com/sorodeleite/sleep-my-angel/releases).
+2. Entre na versão mais recente (a que aparece no topo).
+3. Na seção **Assets**, toque no arquivo terminado em `.apk` para baixar. Se houver mais de um APK, escolha o arquivo indicado como versão Android.
+4. Quando o download terminar, toque na notificação de download ou abra **Arquivos > Downloads** e toque no APK.
+5. O Android pode mostrar um aviso de segurança. Se aparecer, permita que o navegador ou o gerenciador de arquivos usado para abrir o APK **instale apps desconhecidos**. Essa permissão é controlada pelo Android e pode ser desativada depois nas configurações.
+6. Toque em **Instalar** e, quando terminar, em **Abrir**. Prontinho! 𖹭
 
+**Não encontrou o APK?** Confira se abriu uma versão publicada, e não um rascunho ou uma execução de teste. O arquivo instalável fica em **Assets** da release.
+
+#### atualizar o aplicativo
+
+Quando houver uma versão nova, você pode usar o botão **Atualizar app** dentro do cartão de perfil, se ele estiver disponível na sua instalação. Também pode voltar à página de [Releases](https://github.com/sorodeleite/sleep-my-angel/releases), baixar o APK mais recente e abri-lo.
+
+Uma atualização normal deve ser assinada com a mesma chave da versão instalada. Assim, o Android permite instalar por cima e os dados locais permanecem no aparelho. **Se o Android disser que o pacote é incompatível ou que a assinatura é diferente, não desinstale antes de fazer backup dos seus dados.** Uma mudança de chave exige remover a versão anterior e instalar a nova; desinstalar pode apagar dados armazenados localmente.
+
+#### segurança e permissões
+
+O APK é distribuído pelas Releases deste repositório. O Android pode exibir avisos ao instalar aplicativos baixados fora da Play Store; confira se o arquivo veio deste repositório antes de continuar. O app não precisa de uma conta para funcionar. Veja o que é armazenado no aparelho e quais integrações externas são usadas na [**Política de Privacidade**](https://github.com/sorodeleite/sleep-my-angel/blob/main/PRIVACY.md).
 <br />
 
 ### como rodar no computador
