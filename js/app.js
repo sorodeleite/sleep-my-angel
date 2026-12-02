@@ -127,42 +127,152 @@
     if (!container || !input || !image) return;
 
     const saved = SMA.readText('user_avatar', '');
-    if (saved && saved.indexOf('data:image/') === 0) {
-      image.src = saved;
+    if (saved && saved.indexOf('data:image/') === 0) image.src = saved;
+
+    let editor = null;
+    let bitmap = null;
+    let objectUrl = '';
+    let zoom = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let baseScale = 1;
+    let pointer = null;
+
+    function closeEditor() {
+      if (editor) editor.remove();
+      editor = null;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = '';
+      if (bitmap && typeof bitmap.close === 'function') bitmap.close();
+      bitmap = null;
+      pointer = null;
     }
 
-    container.addEventListener('click', function () {
+    function drawPreview() {
+      if (!editor || !bitmap) return;
+      const stage = editor.querySelector('.avatar-crop-stage');
+      const preview = editor.querySelector('.avatar-crop-image');
+      const size = stage.clientWidth || 260;
+      const scale = baseScale * zoom;
+      const width = bitmap.width * scale;
+      const height = bitmap.height * scale;
+      const minX = size - width;
+      const minY = size - height;
+      offsetX = Math.min(0, Math.max(minX, offsetX));
+      offsetY = Math.min(0, Math.max(minY, offsetY));
+      preview.style.width = width + 'px';
+      preview.style.height = height + 'px';
+      preview.style.left = offsetX + 'px';
+      preview.style.top = offsetY + 'px';
+      editor.querySelector('.avatar-crop-zoom-value').textContent = Math.round(zoom * 100) + '%';
+    }
+
+    function saveCrop() {
+      if (!bitmap || !editor) return;
+      const stage = editor.querySelector('.avatar-crop-stage');
+      const size = stage.clientWidth || 260;
+      const outputSize = 480;
+      const scale = baseScale * zoom;
+      const canvas = document.createElement('canvas');
+      canvas.width = outputSize;
+      canvas.height = outputSize;
+      const context = canvas.getContext('2d');
+      context.drawImage(
+        bitmap,
+        -offsetX / size * outputSize,
+        -offsetY / size * outputSize,
+        bitmap.width * scale / size * outputSize,
+        bitmap.height * scale / size * outputSize
+      );
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      if (!SMA.writeText('user_avatar', dataUrl)) {
+        SMA.toast('essa foto é grande demais para guardar', 'error');
+        return;
+      }
+      image.src = dataUrl;
+      closeEditor();
+      SMA.toast('foto de perfil atualizada 𖹭');
+    }
+
+    function openEditor(file) {
+      closeEditor();
+      objectUrl = URL.createObjectURL(file);
+      const loadedImage = new Image();
+      loadedImage.onload = function () {
+        bitmap = loadedImage;
+        editor = document.createElement('div');
+        editor.className = 'avatar-crop-backdrop';
+        editor.innerHTML = '<section class="avatar-crop-dialog" role="dialog" aria-modal="true" aria-labelledby="avatar-crop-title"><header class="avatar-crop-heading"><div><span>sleep my angel</span><h3 id="avatar-crop-title">ajustar foto</h3></div><button type="button" class="avatar-crop-close" aria-label="fechar">×</button></header><p class="avatar-crop-hint">arraste a imagem para escolher o enquadramento ♡</p><div class="avatar-crop-stage"><img class="avatar-crop-image" alt="prévia da foto"><span class="avatar-crop-mask"></span></div><label class="avatar-crop-zoom">zoom <strong class="avatar-crop-zoom-value">100%</strong><input class="avatar-crop-range" type="range" min="1" max="3" step="0.01" value="1"></label><div class="avatar-crop-actions"><button type="button" class="avatar-crop-cancel">cancelar</button><button type="button" class="avatar-crop-save">salvar foto</button></div></section>';
+        document.body.appendChild(editor);
+
+        const stage = editor.querySelector('.avatar-crop-stage');
+        const preview = editor.querySelector('.avatar-crop-image');
+        const slider = editor.querySelector('.avatar-crop-range');
+        const stageSize = 260;
+        baseScale = Math.max(stageSize / bitmap.width, stageSize / bitmap.height);
+        zoom = 1;
+        offsetX = (stageSize - bitmap.width * baseScale) / 2;
+        offsetY = (stageSize - bitmap.height * baseScale) / 2;
+        preview.src = objectUrl;
+        drawPreview();
+
+        slider.addEventListener('input', function () {
+          const oldScale = baseScale * zoom;
+          const centerX = stageSize / 2;
+          const centerY = stageSize / 2;
+          const relativeX = (centerX - offsetX) / oldScale;
+          const relativeY = (centerY - offsetY) / oldScale;
+          zoom = Number(slider.value);
+          const newScale = baseScale * zoom;
+          offsetX = centerX - relativeX * newScale;
+          offsetY = centerY - relativeY * newScale;
+          drawPreview();
+        });
+
+        stage.addEventListener('pointerdown', function (event) {
+          pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, left: offsetX, top: offsetY };
+          stage.setPointerCapture(event.pointerId);
+        });
+        stage.addEventListener('pointermove', function (event) {
+          if (!pointer || pointer.id !== event.pointerId) return;
+          offsetX = pointer.left + event.clientX - pointer.x;
+          offsetY = pointer.top + event.clientY - pointer.y;
+          drawPreview();
+        });
+        stage.addEventListener('pointerup', function () { pointer = null; });
+        stage.addEventListener('pointercancel', function () { pointer = null; });
+        editor.querySelector('.avatar-crop-close').addEventListener('click', closeEditor);
+        editor.querySelector('.avatar-crop-cancel').addEventListener('click', closeEditor);
+        editor.querySelector('.avatar-crop-save').addEventListener('click', saveCrop);
+        editor.addEventListener('click', function (event) {
+          if (event.target === editor) closeEditor();
+        });
+      };
+      loadedImage.onerror = function () {
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = '';
+        SMA.toast('não consegui abrir essa foto', 'error');
+      };
+      loadedImage.src = objectUrl;
+    }
+
+    function chooseFile() {
       input.click();
+    }
+
+    container.addEventListener('click', chooseFile);
+    container.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        chooseFile();
+      }
     });
 
     input.addEventListener('change', function () {
       const file = input.files && input.files[0];
       input.value = '';
       if (!file || !file.type.startsWith('image/')) return;
-      const url = URL.createObjectURL(file);
-      const bitmap = new Image();
-      bitmap.onload = function () {
-        const size = 320;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const context = canvas.getContext('2d');
-        const scale = Math.max(size / bitmap.width, size / bitmap.height);
-        const width = bitmap.width * scale;
-        const height = bitmap.height * scale;
-        context.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
-        image.src = dataUrl;
-        if (!SMA.writeText('user_avatar', dataUrl)) {
-          SMA.toast('essa foto é grande demais para guardar');
-        }
-        URL.revokeObjectURL(url);
-      };
-      bitmap.onerror = function () {
-        URL.revokeObjectURL(url);
-        SMA.toast('não consegui abrir essa foto');
-      };
-      bitmap.src = url;
+      openEditor(file);
     });
   }
 
