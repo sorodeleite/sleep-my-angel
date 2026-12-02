@@ -25,3 +25,6 @@ assets/books/*.mobi
 assets/books/*.prc
 assets/books/texto/*.txt
 *.traineddata
+# Android signing material must never be committed.
+android/keystore/
+android/keystore.properties
