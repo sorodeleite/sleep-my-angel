@@ -2,6 +2,7 @@
   const SMA = window.SMA;
   const APP_VERSION = '1.15.0-beta.4';
   const CHECK_KEY = 'sma_last_update_check';
+  const NOTIFIED_UPDATE_KEY = 'sma_notified_update_version';
   const REPO_RELEASES = 'https://github.com/sorodeleite/sleep-my-angel/releases';
   const CHECK_INTERVAL = 12 * 60 * 60 * 1000;
 
@@ -180,8 +181,17 @@
       state.downloaded = Boolean(result.downloaded);
       state.downloadedVersion = state.downloaded ? state.latest : '';
       paint();
-      if (state.hasUpdate) {
-        SMA.toast((state.isPrerelease ? 'nova beta v' : 'nova versão v') + state.latest + ' ‧ toque em atualizar');
+      if (state.hasUpdate && state.latest) {
+        let notifiedVersion = '';
+        try {
+          notifiedVersion = localStorage.getItem(NOTIFIED_UPDATE_KEY) || '';
+        } catch (error) {}
+        if (notifiedVersion !== state.latest) {
+          try {
+            localStorage.setItem(NOTIFIED_UPDATE_KEY, state.latest);
+          } catch (error) {}
+          SMA.toast('nova atualização encontrada! v' + state.latest + ' · toque para ver', 'update');
+        }
       }
     } catch (error) {
       const code = error && error.code;
