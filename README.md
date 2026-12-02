@@ -85,7 +85,7 @@ no windows pode ser `gradlew.bat assembleRelease`. o apk assinado fica em `andro
 
 o `npm run cap:sync` roda o build do `www` e **copia as meditações de `media/meditacao/` para dentro do app**. é por isso que o apk tem uns 150 MB: sem elas, o celular não tem como tocar os arquivos. os originais em `audios/meditacao/` (qualidade cheia) continuam só na sua máquina e são usados pelo desktop e pelo site local.
 
-a chave fica em `android/keystore/` e é a mesma em todos os builds — é isso que faz a atualização instalar por cima sem perder os dados. o workflow de **Build Android APK** publica a release sozinho a cada push na `main`, usando a versão do `package.json` como tag.
+**a chave de assinatura nunca deve ser enviada ao GitHub como arquivo.** para compilar localmente, mantenha a nova chave e `android/keystore.properties` apenas na sua máquina (ambos estão no `.gitignore`). No GitHub Actions, a assinatura é carregada de secrets privados do repositório: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`. Sem esses secrets, o workflow interrompe a compilação em vez de publicar um APK sem assinatura válida.
 
 <br />
 
