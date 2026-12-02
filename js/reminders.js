@@ -1,6 +1,7 @@
 (function () {
   const SMA = window.SMA;
   const KEY = 'sma_custom_reminders';
+  const EMOJI_MODE_KEY = 'sma_emoji_mode';
   const DAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
   let webTimer = null;
   let editingId = null;
@@ -27,14 +28,41 @@
     return SMA.escapeHTML(value);
   }
 
+  function readEmojiMode() {
+    try { return localStorage.getItem(EMOJI_MODE_KEY) === 'android' ? 'android' : 'iphone'; }
+    catch (error) { return 'iphone'; }
+  }
+
+  function applyEmojiMode(mode) {
+    document.documentElement.dataset.emojiMode = mode === 'android' ? 'android' : 'iphone';
+  }
+
+  function renderEmojiSettings() {
+    const selected = readEmojiMode();
+    document.querySelectorAll('[data-emoji-mode]').forEach(function (button) {
+      button.setAttribute('aria-pressed', button.dataset.emojiMode === selected ? 'true' : 'false');
+    });
+  }
+
+  function setEmojiMode(mode) {
+    const selected = mode === 'android' ? 'android' : 'iphone';
+    try { localStorage.setItem(EMOJI_MODE_KEY, selected); }
+    catch (error) { SMA.toast('não consegui salvar essa preferência', 'error'); return; }
+    applyEmojiMode(selected);
+    renderEmojiSettings();
+    SMA.toast(selected === 'iphone' ? 'emojis no estilo iPhone ♡' : 'emojis no estilo Android ♡');
+  }
+
   function modalMarkup() {
-    return '<div class="reminders-backdrop" id="reminders-modal"><section class="reminders-box" role="dialog" aria-modal="true" aria-labelledby="reminders-title"><div class="reminders-heading"><div><span class="reminders-eyebrow">sleep my angel</span><h3 id="reminders-title">lembretes</h3></div><button type="button" class="reminders-close" id="reminders-close" aria-label="fechar">×</button></div><form id="reminder-form"><label class="reminder-field">nome do lembrete<input id="reminder-title" maxlength="48" required placeholder="hora de descansar"></label><label class="reminder-field">mensagem<input id="reminder-message" maxlength="120" placeholder="um momento só seu ♡"></label><div class="reminder-field"><label for="reminder-time">horário</label><input id="reminder-time" type="time" value="21:00" required></div><fieldset class="reminder-days"><legend>repetir em</legend><div class="reminder-day-options">' + DAYS.map(function (day, index) { return '<label><input type="checkbox" name="reminder-day" value="' + index + '" checked><span>' + day + '</span></label>'; }).join('') + '</div></fieldset><div class="reminder-form-actions"><button type="button" class="btn-secondary" id="reminder-cancel">cancelar</button><button type="submit" class="btn-primary" id="reminder-save">salvar lembrete</button></div></form><div class="reminders-list-wrap"><div class="reminders-list-heading"><strong>seus lembretes</strong><span id="reminder-count">0</span></div><div id="reminders-list"></div></div><section class="backup-panel reminders-backup-panel" aria-label="backup dos seus dados"><p>seus dados, sempre com você</p><div class="backup-actions"><button class="btn-secondary" id="backup-export" type="button">exportar backup</button><button class="btn-secondary" id="backup-import" type="button">importar backup</button></div><input id="backup-file" type="file" accept=".zip,application/zip" hidden><small>guarde o arquivo em um lugar seguro. importar um backup substitui os dados atuais.</small></section><button type="button" class="btn-secondary reminders-update-link" id="reminders-update-link">atualizar o app</button><p class="reminders-note" id="reminders-note"></p></section></div>';
+    return '<div class="reminders-backdrop" id="reminders-modal"><section class="reminders-box" role="dialog" aria-modal="true" aria-labelledby="reminders-title"><div class="reminders-heading"><div><span class="reminders-eyebrow">sleep my angel</span><h3 id="reminders-title">lembretes</h3></div><button type="button" class="reminders-close" id="reminders-close" aria-label="fechar">×</button></div><section class="emoji-style-panel" aria-labelledby="emoji-style-title"><div class="emoji-style-heading"><strong id="emoji-style-title">aparência dos emojis</strong><span>escolha como eles aparecem no aplicativo</span></div><div class="emoji-style-options"><button type="button" class="emoji-style-option" data-emoji-mode="iphone" aria-pressed="false"><span class="emoji-style-preview">🥹💗✨</span><span>iPhone</span></button><button type="button" class="emoji-style-option" data-emoji-mode="android" aria-pressed="false"><span class="emoji-style-preview">🥹💗✨</span><span>Android</span></button></div></section><form id="reminder-form"><label class="reminder-field">nome do lembrete<input id="reminder-title" maxlength="48" required placeholder="hora de descansar"></label><label class="reminder-field">mensagem<input id="reminder-message" maxlength="120" placeholder="um momento só seu ♡"></label><div class="reminder-field"><label for="reminder-time">horário</label><input id="reminder-time" type="time" value="21:00" required></div><fieldset class="reminder-days"><legend>repetir em</legend><div class="reminder-day-options">' + DAYS.map(function (day, index) { return '<label><input type="checkbox" name="reminder-day" value="' + index + '" checked><span>' + day + '</span></label>'; }).join('') + '</div></fieldset><div class="reminder-form-actions"><button type="button" class="btn-secondary" id="reminder-cancel">cancelar</button><button type="submit" class="btn-primary" id="reminder-save">salvar lembrete</button></div></form><div class="reminders-list-wrap"><div class="reminders-list-heading"><strong>seus lembretes</strong><span id="reminder-count">0</span></div><div id="reminders-list"></div></div><section class="backup-panel reminders-backup-panel" aria-label="backup dos seus dados"><p>seus dados, sempre com você</p><div class="backup-actions"><button class="btn-secondary" id="backup-export" type="button">exportar backup</button><button class="btn-secondary" id="backup-import" type="button">importar backup</button></div><input id="backup-file" type="file" accept=".zip,application/zip" hidden><small>guarde o arquivo em um lugar seguro. importar um backup substitui os dados atuais.</small></section><button type="button" class="btn-secondary reminders-update-link" id="reminders-update-link">atualizar o app</button><p class="reminders-note" id="reminders-note"></p></section></div>';
   }
 
   function ensureModal() {
     if (!document.getElementById('reminders-modal')) {
       document.body.insertAdjacentHTML('beforeend', modalMarkup());
       document.getElementById('reminders-modal').addEventListener('click', function (event) {
+        const emojiButton = event.target.closest('[data-emoji-mode]');
+        if (emojiButton) { setEmojiMode(emojiButton.dataset.emojiMode); return; }
         if (event.target.id === 'reminders-modal') closeModal();
       });
       document.getElementById('reminders-close').addEventListener('click', closeModal);
@@ -50,6 +78,7 @@
     ensureModal();
     document.getElementById('reminders-modal').classList.add('open');
     renderList();
+    renderEmojiSettings();
     document.getElementById('reminders-note').textContent = SMA.platform() === 'android'
       ? 'os lembretes do Android continuam funcionando mesmo com o app fechado.'
       : 'no navegador, os avisos aparecem enquanto o app estiver aberto.';
@@ -205,5 +234,6 @@
     document.addEventListener('visibilitychange', scheduleWebReminder);
   }
 
+  applyEmojiMode(readEmojiMode());
   SMA.Reminders = { init: init };
 })();
