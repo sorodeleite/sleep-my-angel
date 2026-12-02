@@ -6,6 +6,7 @@ const { splitTrackName } = require('../js/track-name');
 
 const root = path.resolve(__dirname, '..');
 const site = path.join(root, 'site');
+const audioRoot = path.join(root, 'audios');
 const port = Number(process.env.PORT) || 4173;
 const host = process.env.HOST || '127.0.0.1';
 const url = 'http://' + host + ':' + port;
@@ -66,10 +67,16 @@ function listTracks() {
 }
 
 function safePath(base, pathname) {
-  const decoded = decodeURIComponent(pathname);
-  const target = path.resolve(base, '.' + decoded);
-  if (target !== base && !target.startsWith(base + path.sep)) return null;
-  return target;
+  try {
+    const decoded = decodeURIComponent(pathname);
+    if (decoded.includes('\\0')) return null;
+    const target = path.resolve(base, '.' + decoded);
+    const relative = path.relative(base, target);
+    if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) return null;
+    return target;
+  } catch (error) {
+    return null;
+  }
 }
 
 function sendJson(response, status, body) {
@@ -82,15 +89,28 @@ function sendJson(response, status, body) {
   response.end(payload);
 }
 
-function sendFile(request, response, filePath) {
-  fs.stat(filePath, function (error, stats) {
+function sendFile(request, response, filePath, allowedRoot) {
+  fs.realpath(filePath, function (realError, realFilePath) {
+    if (realError) {
+      response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('not found');
+      return;
+    }
+    fs.realpath(allowedRoot, function (rootError, realRoot) {
+      const relative = rootError ? '..' : path.relative(realRoot, realFilePath);
+      if (rootError || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
+        response.writeHead(403);
+        response.end('forbidden');
+        return;
+      }
+      fs.stat(realFilePath, function (error, stats) {
     if (error || !stats.isFile()) {
       response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       response.end('not found');
       return;
     }
 
-    const extension = path.extname(filePath).toLowerCase();
+    const extension = path.extname(realFilePath).toLowerCase();
     const headers = {
       'Content-Type': mime[extension] || 'application/octet-stream',
       'Accept-Ranges': 'bytes',
@@ -121,7 +141,7 @@ function sendFile(request, response, filePath) {
         response.end();
         return;
       }
-      fs.createReadStream(filePath, { start: start, end: end }).pipe(response);
+      fs.createReadStream(realFilePath, { start: start, end: end }).pipe(response);
       return;
     }
 
@@ -131,7 +151,9 @@ function sendFile(request, response, filePath) {
       response.end();
       return;
     }
-    fs.createReadStream(filePath).pipe(response);
+    fs.createReadStream(realFilePath).pipe(response);
+      });
+    });
   });
 }
 
@@ -151,13 +173,13 @@ const server = http.createServer(function (request, response) {
   }
 
   if (pathname.startsWith('/audios/')) {
-    const audioPath = safePath(root, pathname);
-    if (!audioPath) {
+    const audioPath = safePath(audioRoot, pathname.slice('/audios'.length));
+    if (!audioPath || !audioExtensions.test(audioPath)) {
       response.writeHead(403);
       response.end('forbidden');
       return;
     }
-    sendFile(request, response, audioPath);
+    sendFile(request, response, audioPath, audioRoot);
     return;
   }
 
@@ -168,7 +190,7 @@ const server = http.createServer(function (request, response) {
     response.end('forbidden');
     return;
   }
-  sendFile(request, response, filePath);
+  sendFile(request, response, filePath, site);
 });
 
 server.on('error', function (error) {
