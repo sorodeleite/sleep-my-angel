@@ -216,7 +216,7 @@ jobs:
 
             - o atualizador agora compara as versões de todas as releases publicadas e escolhe a maior versão semântica, em vez de confiar na ordem retornada pela API do GitHub.
 
-**novidades desta versão**
+            **novidades desta versão**
 
             - playlists personalizadas de afirmações: selecione, organize e salve suas sequências
             - repetição automática da playlist pelo tempo escolhido, de 1 a 180 minutos
