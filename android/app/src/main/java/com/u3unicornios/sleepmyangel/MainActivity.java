@@ -33,10 +33,34 @@ public class MainActivity extends BridgeActivity {
         }
         affirmationTts = new TextToSpeech(this, status -> {
             affirmationTtsReady = status == TextToSpeech.SUCCESS;
-            if (affirmationTtsReady) affirmationTts.setLanguage(new Locale("pt", "BR"));
+            if (affirmationTtsReady) configureDefaultAffirmationLanguage();
         });
         ReminderScheduler.restore(this);
         requestNotificationPermission();
+    }
+
+    private void configureDefaultAffirmationLanguage() {
+        if (affirmationTts == null) return;
+        int languageStatus = affirmationTts.setLanguage(new Locale("pt", "BR"));
+        if (languageStatus >= TextToSpeech.LANG_AVAILABLE) return;
+
+        // Some Android engines do not ship a pt-BR voice. Prefer any installed
+        // Portuguese voice, then fall back to the device language instead of
+        // leaving the TTS engine initialized but unable to speak.
+        if (affirmationTts.getVoices() != null) {
+            for (Voice voice : affirmationTts.getVoices()) {
+                String language = voice.getLocale().getLanguage();
+                if ("pt".equalsIgnoreCase(language)) {
+                    affirmationTts.setVoice(voice);
+                    return;
+                }
+            }
+        }
+
+        int deviceLanguageStatus = affirmationTts.setLanguage(Locale.getDefault());
+        if (deviceLanguageStatus < TextToSpeech.LANG_AVAILABLE) {
+            affirmationTts.setLanguage(Locale.US);
+        }
     }
 
     private void requestNotificationPermission() {
@@ -84,7 +108,7 @@ public class MainActivity extends BridgeActivity {
                         }
                     }
                 } else {
-                    affirmationTts.setLanguage(new Locale("pt", "BR"));
+                    configureDefaultAffirmationLanguage();
                 }
                 affirmationTts.setSpeechRate(0.9f);
                 affirmationTts.setPitch(1.0f);
