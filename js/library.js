@@ -819,11 +819,11 @@
     selectCoverMedia(file, kind) {
       const isVideo = kind === 'video';
       const allowed = isVideo
-        ? ['video/mp4', 'video/webm', 'video/quicktime']
+        ? ['video/mp4', 'video/webm']
         : ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
       const maxSize = isVideo ? 30 * 1024 * 1024 : 15 * 1024 * 1024;
       if (!allowed.includes(file.type)) {
-        SMA.toast(isVideo ? 'use um vídeo MP4, WebM ou MOV' : 'use uma imagem JPG, PNG, WebP, GIF ou AVIF');
+        SMA.toast(isVideo ? 'use um vídeo MP4 ou WebM' : 'use uma imagem JPG, PNG, WebP, GIF ou AVIF');
         return;
       }
       if (file.size > maxSize) {
