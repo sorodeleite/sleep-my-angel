@@ -151,28 +151,62 @@ o `npm run cap:sync` roda o build do `www` e **copia as meditações de `media/m
 
 ### livros da estante
 
-os `.epub`, capas e o `manifest.json` ficam em `assets/books/`. pra adicionar um livro novo, coloca o arquivo lá e roda:
+A estante funciona como um leitor pessoal, com progresso salvo, temas claro/escuro/sépia, marcações e capas personalizáveis.
+
+#### importar um livro para ler
+
+No uso normal, você não precisa mexer em pastas nem executar comandos:
+
+1. Abra a aba **Estante** no Sleep My Angel.
+2. Toque em **＋ importar livro**.
+3. Escolha um ou mais arquivos no aparelho.
+4. Quando a importação terminar, os livros aparecem na estante.
+
+Formatos aceitos: **EPUB, PDF, TXT e Markdown** (`.md`).
+
+Os livros importados ficam guardados localmente no aparelho. Se você desinstalar o app ou limpar os dados dele, esses arquivos e o progresso de leitura podem ser apagados; mantenha os originais guardados em outro lugar.
+
+**Arquivos Kindle:** MOBI, AZW e AZW3 não abrem diretamente na estante. Converta-os para EPUB com o [Calibre](https://calibre-ebook.com/) e importe o EPUB resultante.
+
+#### incluir livros que já vêm na instalação
+
+Esta parte é para quem está preparando uma versão do Sleep My Angel com livros pré-carregados. Não é necessária para importar livros pelo próprio aplicativo.
+
+1. Coloque os arquivos EPUB, PDF ou TXT diretamente em `assets/books/` (não dentro das subpastas).
+2. Se quiser converter arquivos Kindle, instale o [Calibre](https://calibre-ebook.com/) primeiro.
+3. Na pasta do projeto, execute:
 
 ```bash
 node scripts/prepare-books.js
 ```
 
-ele usa o **Calibre** pra converter `.azw3`, `.mobi` e `.prc`, tirar a capa e atualizar o manifest. também dá pra importar livro direto pelo botão **importar livro**.
+O script organiza os arquivos, tenta ler título e autor, aproveita capas disponíveis e atualiza `assets/books/manifest.json`. Depois, gere a versão do app normalmente. Os livros incluídos dessa forma passam a fazer parte dos arquivos distribuídos com o aplicativo.
 
-#### quando o livro é só imagem (o "epub que é pdf")
+#### opcional: transformar um EPUB escaneado em texto (OCR)
 
-alguns livros chegam escaneados: cada página é uma foto, então a estante mostra só as imagens — sem modo escuro de verdade, sem selecionar texto e sem marcação. pra virar texto mesmo:
+Use isso apenas quando um EPUB for formado por imagens de páginas, sem texto selecionável. O OCR tenta reconhecer as letras e criar uma versão com texto redimensionável. O resultado pode conter erros; confira o arquivo convertido antes de usar.
+
+O recurso recebe **EPUB**. Se o seu livro estiver em PDF, primeiro será necessário convertê-lo para EPUB.
+
+Para tentar converter um único livro:
 
 ```bash
-npm run books:ocr            # converte todos os livros que forem só imagem
-node scripts/ocr-to-text.js "assets/books/epub/livro.epub"   # ou só um
+node scripts/ocr-to-text.js "assets/books/epub/nome-do-livro.epub"
 ```
 
-o script pega as páginas na ordem certa, passa pelo OCR e monta um epub novo em `assets/books/texto/`, com parágrafos, sumário e capa. o `prepare-books.js` prefere essa versão quando ela existe, então é só rodar `npm run books` depois.
+Para tentar converter todos os EPUBs que estiverem em `assets/books/epub/`:
 
-o motor padrão é o **tesseract.js** (melhor leitura de página escaneada); se ele não estiver disponível, o script cai pro OCR do **próprio Windows** (pt-BR, sem instalar nada). o resultado fica em `assets/books/texto/<livro>.txt` também, pra conferir antes de ler.
+```bash
+npm run books:ocr
+```
 
-depois de convertido, o livro abre no leitor normal: fonte do tamanho que você quiser, tema escuro, marcação colorida e o progresso salvo.
+O script tenta usar o Tesseract e, no Windows, pode recorrer ao OCR integrado do sistema. Os arquivos convertidos ficam em `assets/books/texto/`. Para atualizar a lista de livros pré-carregados depois da conversão, execute:
+
+```bash
+npm run books
+```
+
+Se você só quer ler seus próprios livros, ignore esta parte inteira: basta usar **＋ importar livro** dentro da estante.
 
 <br />
 
