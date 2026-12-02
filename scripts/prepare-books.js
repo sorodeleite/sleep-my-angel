@@ -164,7 +164,6 @@ function main() {
       file = epubPath;
     }
 
-    // versão em texto (OCR de livro escaneado, gerada por scripts/ocr-to-text.js)
     const textVersion = path.join(booksDir, 'texto', slug + '.epub');
     if (fs.existsSync(textVersion)) {
       file = textVersion;
