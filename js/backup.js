@@ -251,7 +251,7 @@
     for (const entry of entries) {
       if (entry.dir) continue;
       const name = String(entry.name || '');
-      if (name.startsWith('/') || name.split('/').some(function (part) { return part === '..'; })) {
+      if (name.startsWith('/') || name.includes('\\') || /^[A-Za-z]:/.test(name) || name.split('/').some(function (part) { return part === '..'; })) {
         throw new Error('O backup contém um caminho interno inválido.');
       }
       const size = entry._data && Number(entry._data.uncompressedSize);
@@ -290,7 +290,7 @@
 
     const restored = {};
     for (const name of STORES) {
-      const records = manifest.stores[name];
+      const records = manifest.stores[name] === undefined ? [] : manifest.stores[name];
       if (!Array.isArray(records)) throw new Error('O backup está incompleto na seção ' + name + '.');
       restored[name] = [];
       for (const encoded of records) {
