@@ -197,7 +197,7 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: sleep my angel v${{ steps.version.outputs.version }} · beta
           body: |
-            sleep my angel · beta 3
+            sleep my angel · beta 4
 
             esta versão reforça o isolamento dos arquivos locais, a segurança das requisições ao Pinterest e a proteção contra falhas de armazenamento e backups inválidos. continue fazendo backups regulares antes de testar versões beta.
 
@@ -219,6 +219,8 @@ jobs:
             - seleção de pastas de áudio fica limitada a `audios/`, inclusive contra links simbólicos para fora da pasta
             - FileProvider expõe somente a pasta privada de cache usada pelo instalador de atualizações
             - backup do Android desativado para evitar cópias automáticas de dados privados fora do backup manual
+            - instalador interno usa a ação de instalação do Android e concede explicitamente acesso temporário ao APK verificado
+            - recorte da foto de perfil é salvo a partir da área exata exibida na prévia, respeitando zoom e posição
             - falhas de gravação local deixam de ser tratadas como sucesso; falhas ao importar áudio e livros mostram aviso
             - se a atualização automática falhar, baixe o `sleep-my-angel.apk` nesta página e instale por cima
           files: sleep-my-angel.apk
