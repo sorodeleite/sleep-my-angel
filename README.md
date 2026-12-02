@@ -127,7 +127,7 @@ js/updater.js      botão de atualizar o app
 js/vendor/         epub.js, JSZip, pdf.js e fflate pro leitor rodar offline
 scripts/           build da versão web, servidor local e preparo dos livros
 android/           projeto nativo em Capacitor
-android/keystore/  chave que assina o APK
+android/keystore/  chave local de assinatura (nunca versionar)
 index.html         shell compartilhado entre desktop, android e web
 main.js            processo principal do Electron
 preload.js         ponte segura do Electron
