@@ -125,9 +125,65 @@
   }
 
   function speak(text, onEnd) {
+    const cleanText = String(text).replace(/^“|”$/g, '');
+
+    // Android uses its native TextToSpeech engine through the Capacitor bridge.
+    // Android WebView does not reliably expose the browser SpeechSynthesis API.
+    if (window.SleepTTS) {
+      const nativeTts = window.SleepTTS;
+      let readyAttempts = 0;
+
+      const startNativeSpeech = function () {
+        if (!nativeTts.isReady()) {
+          readyAttempts += 1;
+          if (readyAttempts <= 40) {
+            setTimeout(startNativeSpeech, 250);
+          } else {
+            SMA.toast('o serviço de voz do Android não conseguiu iniciar. Verifique se há um mecanismo de síntese de voz instalado nas configurações do aparelho');
+            if (playback) stopPlayback('não foi possível iniciar a leitura em voz alta');
+          }
+          return;
+        }
+
+        getVoices();
+        const voice = selectedVoice();
+        try {
+          nativeTts.stop();
+          nativeTts.speak(cleanText, voice ? voice.voiceURI : '', Math.max(0, Math.min(1, affirmationVolume)));
+        } catch (error) {
+          SMA.toast('não foi possível iniciar a leitura em voz alta');
+          if (playback) stopPlayback('falha ao iniciar a leitura em voz alta');
+          return;
+        }
+
+        if (typeof onEnd === 'function') {
+          let elapsed = 0;
+          let started = false;
+          const monitor = setInterval(function () {
+            elapsed += 150;
+            let speaking = false;
+            try { speaking = nativeTts.isSpeaking(); } catch (error) { }
+            if (speaking) started = true;
+
+            if (started && !speaking) {
+              clearInterval(monitor);
+              if (playback) onEnd();
+            } else if ((!started && elapsed >= 20000) || elapsed >= 300000) {
+              clearInterval(monitor);
+              if (playback) stopPlayback('a leitura em voz alta não respondeu. Tente novamente');
+            }
+          }, 150);
+        }
+      };
+
+      startNativeSpeech();
+      return;
+    }
+
+    // Browser fallback for the web and desktop versions.
     if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-      SMA.toast('a leitura em voz alta não está disponível neste aparelho');
-      if (onEnd) onEnd();
+      SMA.toast('a leitura em voz alta não está disponível neste navegador');
+      if (playback) stopPlayback('leitura em voz alta indisponível');
       return;
     }
 
@@ -135,7 +191,7 @@
     synthesis.cancel();
     getVoices();
 
-    const utterance = new SpeechSynthesisUtterance(String(text).replace(/^“|”$/g, ''));
+    const utterance = new SpeechSynthesisUtterance(cleanText);
     const voice = selectedVoice();
     utterance.lang = voice && voice.lang ? voice.lang : 'pt-BR';
     utterance.rate = 0.9;
