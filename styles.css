@@ -747,6 +747,123 @@ body {
   background: var(--bg-subtle);
 }
 
+.affirmation-volume-control,
+.playlist-cover-picker {
+  flex: 1 1 180px;
+}
+
+.affirmation-volume-row,
+.playlist-cover-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.affirmation-volume-row input {
+  width: min(180px, 100%);
+  accent-color: #242428;
+}
+
+.affirmation-volume-row output {
+  min-width: 42px;
+  color: var(--text-main);
+  font-size: 11px;
+}
+
+.affirmation-playlist-cover-preview img,
+.playlist-cover-preview img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.affirmation-playlist-cover {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.affirmation-playlist-meta {
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+}
+
+.playlist-cover-preview {
+  min-width: 48px;
+  min-height: 1px;
+}
+
+.card-queue-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 3;
+  border: 1px solid rgba(24,24,26,.12);
+  border-radius: 999px;
+  background: rgba(255,255,255,.94);
+  color: #252529;
+  padding: 5px 9px;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.music-card {
+  position: relative;
+}
+
+.expanded-queue {
+  width: min(100%, 420px);
+  margin: 20px auto 0;
+  text-align: left;
+}
+
+.expanded-queue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+  font-size: 12px;
+}
+
+.expanded-queue-head button,
+.expanded-queue-item button {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: inherit;
+}
+
+.expanded-queue-list {
+  display: grid;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.expanded-queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255,255,255,.72);
+  color: var(--text-main);
+  font-size: 11px;
+}
+
+.expanded-queue-empty {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .affirmation-playlist-panel {
   margin: 28px 0 24px;
   padding: 20px;
