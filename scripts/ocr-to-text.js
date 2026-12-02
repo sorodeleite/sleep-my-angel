@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-/*
- * ocr-to-text.js — transforma livro que é só página escaneada (os "epubs que são pdf")
- * em um epub de texto de verdade: fonte redimensionável, modo escuro, destaque e anotação.
- *
- * como funciona: abre o epub, pega as páginas em imagem na ordem certa, passa cada uma
- * pelo OCR e remonta um epub novo com parágrafos, sumário e capa.
- *
- * motores:
- *   tesseract (padrão quando instalado) — melhor leitura de livro escaneado
- *   windows                            — OCR do próprio Windows, sem instalar nada (pt-BR)
- *
- * uso:
- *   node scripts/ocr-to-text.js "assets/books/epub/livro.epub"
- *   node scripts/ocr-to-text.js --all
- *   node scripts/ocr-to-text.js --all --force
- *
- * a saída vai pra assets/books/texto/<slug>.epub (+ um .txt do mesmo texto pra conferir).
- * o prepare-books.js prefere esses arquivos quando eles existem.
- */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -47,7 +28,6 @@ const targets = args.filter((value, index) => {
   return true;
 });
 
-/* ---------------------------------------------------------------- utilidades */
 
 function slugify(value) {
   return String(value)
@@ -101,7 +81,6 @@ function median(values) {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
-/* ------------------------------------------------------------- tamanho da imagem */
 
 function imageSize(buffer) {
   try {
@@ -130,7 +109,6 @@ function imageSize(buffer) {
   return null;
 }
 
-/* ------------------------------------------------------------------ ler o epub */
 
 async function readEpub(file) {
   const zip = await JSZip.loadAsync(fs.readFileSync(file));
@@ -179,7 +157,6 @@ async function readEpub(file) {
   return { zip, opf, opfDir, manifest, spine, title, creator, coverHref };
 }
 
-/* --------------------------------------------- páginas em ordem de leitura */
 
 async function collectPages(book) {
   const pages = [];
@@ -219,9 +196,7 @@ async function collectPages(book) {
   }
   const fromSpine = pages.slice();
 
-  // epub "convertido em imagens" costuma deixar as páginas soltas no manifest,
-  // fora do spine — aí a ordem boa é o nome do arquivo (00001, 00002, ...)
-  pages.length = 0;
+      pages.length = 0;
   seen.clear();
   const manifestImages = [];
   for (const item of book.manifest.values()) {
@@ -242,7 +217,6 @@ async function measureText(book) {
   return chars;
 }
 
-/* ------------------------------------------------------------------------- OCR */
 
 const BLANK_LINE = /\r?\n[ \t]*\r?\n/;
 
@@ -367,7 +341,6 @@ function windowsPages(images, workDir) {
   });
 }
 
-/* ------------------------------------------------------ limpeza e montagem do texto */
 
 const CONNECTORS = ['Mas', 'Porém', 'Contudo', 'Entretanto', 'Portanto', 'Então', 'No entanto',
   'Além disso', 'Desse modo', 'Dessa forma', 'Assim', 'Por isso', 'Ainda assim', 'Agora'];
@@ -484,7 +457,6 @@ function assemble(pages) {
           : previous.text + ' ' + text;
         return;
       }
-      // o OCR às vezes corta um parágrafo no meio: junta quando a frase continua
       const continuesHere = previous && !previous.heading && !heading
         && !endsSentence(previous.text)
         && startsLower(text);
@@ -501,7 +473,6 @@ function assemble(pages) {
   return paragraphs;
 }
 
-/* --------------------------------------------------------------- montar o epub */
 
 function sectionize(paragraphs) {
   const sections = [];
@@ -664,7 +635,6 @@ async function writeEpub(target, meta, sections, coverBuffer) {
   return buffer.length;
 }
 
-/* --------------------------------------------------------------------- fluxo */
 
 async function convertEpub(sourceFile) {
   if (!/\.epub$/i.test(sourceFile)) {
