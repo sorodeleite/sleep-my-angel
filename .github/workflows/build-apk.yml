@@ -78,6 +78,54 @@ jobs:
           mkdir -p android/keystore
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/keystore/release.jks
           test -s android/keystore/release.jks
+
+          cat > /tmp/VerifySigningKey.java <<'JAVA'
+          import java.io.FileInputStream;
+          import java.security.Key;
+          import java.security.KeyStore;
+          import java.security.PrivateKey;
+          import java.util.Arrays;
+
+          public class VerifySigningKey {
+              public static void main(String[] args) throws Exception {
+                  char[] storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD").toCharArray();
+                  char[] keyPassword = System.getenv("ANDROID_KEY_PASSWORD").toCharArray();
+                  String alias = System.getenv("ANDROID_KEY_ALIAS");
+                  KeyStore ks = KeyStore.getInstance("JKS");
+                  try (FileInputStream in = new FileInputStream("android/keystore/release.jks")) {
+                      try {
+                          ks.load(in, storePassword);
+                      } catch (Exception e) {
+                          System.err.println("ERRO: ANDROID_KEYSTORE_PASSWORD não abre o arquivo JKS.");
+                          System.exit(11);
+                      }
+                  }
+                  System.out.println("OK: senha do keystore.");
+                  if (!ks.containsAlias(alias)) {
+                      System.err.println("ERRO: ANDROID_KEY_ALIAS não existe neste keystore.");
+                      System.exit(12);
+                  }
+                  System.out.println("OK: alias encontrado.");
+                  try {
+                      Key key = ks.getKey(alias, keyPassword);
+                      if (!(key instanceof PrivateKey)) {
+                          System.err.println("ERRO: o alias não contém uma chave privada.");
+                          System.exit(13);
+                      }
+                  } catch (Exception e) {
+                      System.err.println("ERRO: ANDROID_KEY_PASSWORD não abre a chave privada deste alias.");
+                      System.exit(14);
+                  } finally {
+                      Arrays.fill(storePassword, '\\0');
+                      Arrays.fill(keyPassword, '\\0');
+                  }
+                  System.out.println("OK: senha da chave privada. Assinatura pronta.");
+              }
+          }
+          JAVA
+          javac /tmp/VerifySigningKey.java
+          java -cp /tmp VerifySigningKey
+
           {
             printf 'storeFile=keystore/release.jks\n'
             printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
