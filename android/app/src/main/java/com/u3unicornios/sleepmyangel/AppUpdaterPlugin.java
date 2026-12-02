@@ -312,9 +312,13 @@ public class AppUpdaterPlugin extends Plugin {
                 JSONObject release = null;
                 String apkUrl = "";
                 String apkDigest = "";
+                String selectedVersion = "";
                 for (int releaseIndex = 0; releaseIndex < releases.length(); releaseIndex += 1) {
                     JSONObject candidate = releases.getJSONObject(releaseIndex);
                     if (candidate.optBoolean("draft", false)) continue;
+                    String candidateTag = candidate.optString("tag_name", "").trim();
+                    String candidateVersion = candidateTag.replaceFirst("^[vV]", "");
+                    if (candidateVersion.isEmpty()) continue;
                     JSONArray assets = candidate.optJSONArray("assets");
                     if (assets == null) continue;
                     for (int assetIndex = 0; assetIndex < assets.length(); assetIndex += 1) {
@@ -326,14 +330,15 @@ public class AppUpdaterPlugin extends Plugin {
                                 !candidateDigest.matches("(?i)^sha256:[a-f0-9]{64}$")) continue;
                         try {
                             validateReleaseAssetUrl(candidateUrl);
-                            release = candidate;
-                            apkUrl = candidateUrl;
-                            apkDigest = candidateDigest.substring("sha256:".length());
-                            break;
+                            if (release == null || compareVersions(candidateVersion, selectedVersion) > 0) {
+                                release = candidate;
+                                selectedVersion = candidateVersion;
+                                apkUrl = candidateUrl;
+                                apkDigest = candidateDigest.substring("sha256:".length());
+                            }
                         } catch (Exception ignored) {
                         }
                     }
-                    if (release != null) break;
                 }
                 if (release == null) {
                     call.reject("não encontrei uma release oficial com APK e hash SHA-256 válido");
