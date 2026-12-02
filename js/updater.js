@@ -1,6 +1,6 @@
 (function () {
   const SMA = window.SMA;
-  const APP_VERSION = '1.15.0-beta.7';
+  const APP_VERSION = '1.15.0-beta.8';
   const REPO_RELEASES = 'https://github.com/sorodeleite/sleep-my-angel/releases';
 
   let native = null;
