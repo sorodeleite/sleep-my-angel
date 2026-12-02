@@ -15,7 +15,10 @@ let cookieJar = new Map();
 function allowedRemote(url, pattern) {
   try {
     const parsed = new URL(url);
-    return /^https?:$/.test(parsed.protocol) && pattern.test(parsed.hostname);
+    return parsed.protocol === 'https:' &&
+      (parsed.port === '' || parsed.port === '443') &&
+      !parsed.username && !parsed.password &&
+      pattern.test(parsed.hostname);
   } catch (error) {
     return false;
   }
@@ -115,22 +118,57 @@ function setupPinterest({ ipcMain, session }) {
   }
 
   async function pinterestFetch(target, options, timeout) {
+    const settings = options || {};
+    let current;
+    try {
+      current = new URL(target);
+    } catch (error) {
+      throw new Error('endereço do pinterest inválido.');
+    }
+    const allowedPattern = PINIMG_HOST.test(current.hostname) ? PINIMG_HOST : PINTEREST_HOST;
+    if (!allowedRemote(current.href, allowedPattern)) {
+      throw new Error('endereço HTTPS não permitido.');
+    }
+
     await loadSessionCookies();
-    const headers = Object.assign({}, options && options.headers);
-    const cookie = cookieHeader();
-    if (cookie) headers.cookie = cookie;
     const controller = new AbortController();
     const timer = setTimeout(function () {
       controller.abort();
     }, timeout || 30000);
     try {
-      const response = await fetch(target, Object.assign({}, options, {
-        headers: headers,
-        redirect: 'follow',
-        signal: controller.signal
-      }));
-      await rememberCookies(response);
-      return response;
+      for (let redirect = 0; redirect <= 5; redirect += 1) {
+        const headers = Object.assign({}, settings.headers || {});
+        Object.keys(headers).forEach(function (name) {
+          if (name.toLowerCase() === 'cookie') delete headers[name];
+        });
+        if (PINTEREST_HOST.test(current.hostname)) {
+          const cookie = cookieHeader();
+          if (cookie) headers.cookie = cookie;
+        }
+        const response = await fetch(current.href, Object.assign({}, settings, {
+          headers: headers,
+          redirect: 'manual',
+          signal: controller.signal
+        }));
+        if ([301, 302, 303, 307, 308].indexOf(response.status) !== -1) {
+          const location = response.headers.get('location');
+          if (response.body && typeof response.body.cancel === 'function') {
+            try { await response.body.cancel(); } catch (error) { void error; }
+          }
+          if (!location || redirect === 5) {
+            throw new Error('o Pinterest excedeu o limite de redirecionamentos.');
+          }
+          const next = new URL(location, current);
+          if (!allowedRemote(next.href, allowedPattern)) {
+            throw new Error('o Pinterest tentou redirecionar para um endereço não autorizado.');
+          }
+          current = next;
+          continue;
+        }
+        if (PINTEREST_HOST.test(current.hostname)) await rememberCookies(response);
+        return response;
+      }
+      throw new Error('não foi possível concluir a requisição do Pinterest.');
     } finally {
       clearTimeout(timer);
     }
@@ -262,6 +300,13 @@ function setupPinterest({ ipcMain, session }) {
         if (/^https?:/i.test(details.url)) shell.openExternal(details.url);
         return { action: 'deny' };
       });
+      const guardPinterestNavigation = function (event, target) {
+        if (allowedRemote(target, PINTEREST_HOST)) return;
+        event.preventDefault();
+        if (/^https?:/i.test(target)) shell.openExternal(target);
+      };
+      win.webContents.on('will-navigate', guardPinterestNavigation);
+      win.webContents.on('will-redirect', guardPinterestNavigation);
       let checking = false;
       let settled = false;
       let poll = null;
