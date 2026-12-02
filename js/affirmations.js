@@ -116,6 +116,7 @@
 
   function stopPlayback(message) {
     if (playback && playback.interval) clearInterval(playback.interval);
+    if (playback && playback.nextTimeout) clearTimeout(playback.nextTimeout);
     playback = null;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     if (elements.stop) elements.stop.hidden = true;
@@ -280,6 +281,28 @@
     }
   }
 
+  function savePlaylist() {
+    if (!selectedQuotes.length) {
+      SMA.toast('selecione pelo menos uma afirmação');
+      return;
+    }
+    const nameInput = elements.playlistName;
+    const name = String(nameInput && nameInput.value || '').trim() || 'minhas afirmações';
+    const items = selectedQuotes.map(function (index) { return quotes[index]; }).filter(Boolean);
+    if (!items.length) return;
+    playlists.push({
+      id: 'affirmation-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      name: name.slice(0, 50),
+      items: items.map(normalize)
+    });
+    savePlaylists();
+    selectedQuotes = [];
+    if (nameInput) nameInput.value = '';
+    render();
+    renderPlaylists();
+    SMA.toast('playlist guardada ♡');
+  }
+
   function addAffirmation() {
     const textInput = SMA.select('#affirmation-text-input');
     const authorInput = SMA.select('#affirmation-author-input');
@@ -306,11 +329,21 @@
     elements = {
       quote: SMA.select('#active-quote'),
       author: SMA.select('#active-quote-author'),
-      grid: SMA.select('#affirmations-grid')
+      grid: SMA.select('#affirmations-grid'),
+      playlists: SMA.select('#affirmation-playlists-list'),
+      playlistName: SMA.select('#affirmation-playlist-name'),
+      selectedCount: SMA.select('#affirmation-selected-count'),
+      minutes: SMA.select('#affirmation-playlist-minutes'),
+      speak: SMA.select('#affirmation-speak-enabled'),
+      voice: SMA.select('#affirmation-voice-select'),
+      status: SMA.select('#affirmation-playback-status'),
+      stop: SMA.select('#btn-stop-affirmation-playlist')
     };
     if (!elements.quote || !elements.grid) return;
     quotes = load();
+    playlists = loadPlaylists();
     render();
+    renderPlaylists();
 
     SMA.select('#btn-next-quote')?.addEventListener('click', function () {
       activeIndex = (activeIndex + 1) % quotes.length;
@@ -334,9 +367,20 @@
     });
 
     SMA.select('#modal-save-affirmation')?.addEventListener('click', addAffirmation);
+    SMA.select('#btn-save-affirmation-playlist')?.addEventListener('click', savePlaylist);
+    elements.stop?.addEventListener('click', function () {
+      stopPlayback('reprodução interrompida');
+    });
 
     if ('speechSynthesis' in window) {
-      window.speechSynthesis.getVoices();
+      getVoices();
+      window.speechSynthesis.addEventListener('voiceschanged', getVoices);
+    } else {
+      if (elements.speak) {
+        elements.speak.checked = false;
+        elements.speak.disabled = true;
+      }
+      if (elements.voice) elements.voice.disabled = true;
     }
   }
 
