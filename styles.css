@@ -6402,6 +6402,18 @@ body.scripts-focus-mode .scripts-page-scroll {
   background: #ffffff;
 }
 
+.scripts-topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.scripts-focus-btn {
+  white-space: nowrap;
+}
+
 .scripts-topbar-left {
   display: flex;
   align-items: center;
