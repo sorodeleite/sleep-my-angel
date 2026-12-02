@@ -160,54 +160,181 @@
     return 'download';
   }
 
-  async function importBackup(file) {
+  async function decodeValue(value, zip) {
+    if (Array.isArray(value)) {
+      const result = [];
+      for (const item of value) result.push(await decodeValue(item, zip));
+      return result;
+    }
+    if (value && typeof value === 'object') {
+      if (Object.prototype.hasOwnProperty.call(value, '__smaBlob')) {
+        const name = value.__smaBlob;
+        if (typeof name !== 'string' || !/^files\/[A-Za-z0-9._-]+$/.test(name)) {
+          throw new Error('O backup contém uma referência de arquivo inválida.');
+        }
+        const file = zip.file(name);
+        if (!file || file.dir) throw new Error('O backup está incompleto: um arquivo interno não foi encontrado.');
+        return new Blob([await file.async('uint8array')], { type: typeof value.type === 'string' ? value.type : '' });
+      }
+      const result = {};
+      for (const key of Object.keys(value)) result[key] = await decodeValue(value[key], zip);
+      return result;
+    }
+    return value;
+  }
+
+  function transactionDone(transaction) {
+    return new Promise(function (resolve, reject) {
+      transaction.oncomplete = resolve;
+      transaction.onerror = function () { reject(transaction.error || new Error('Falha ao gravar os dados.')); };
+      transaction.onabort = function () { reject(transaction.error || new Error('A operação foi interrompida.')); };
+    });
+  }
+
+  async function readStores(database) {
+    const result = {};
+    for (const name of STORES) {
+      if (!database.objectStoreNames.contains(name)) {
+        result[name] = [];
+        continue;
+      }
+      const transaction = database.transaction(name, 'readonly');
+      result[name] = await requestValue(transaction.objectStore(name).getAll());
+    }
+    return result;
+  }
+
+  async function writeStores(database, records) {
+    const available = STORES.filter(function (name) {
+      return database.objectStoreNames.contains(name);
+    });
+    if (!available.length) return;
+    const transaction = database.transaction(available, 'readwrite');
+    const done = transactionDone(transaction);
+    available.forEach(function (name) {
+      const store = transaction.objectStore(name);
+      store.clear();
+      records[name].forEach(function (record) { store.put(record); });
+    });
+    await done;
+  }
+
+  async function readScriptMedia(database) {
+    if (!database.objectStoreNames.contains(SCRIPT_STORE)) return [];
+    const transaction = database.transaction(SCRIPT_STORE, 'readonly');
+    const store = transaction.objectStore(SCRIPT_STORE);
+    const values = await Promise.all([
+      requestValue(store.getAllKeys()),
+      requestValue(store.getAll())
+    ]);
+    return values[0].map(function (id, index) {
+      return { id: id, blob: values[1][index] };
+    });
+  }
+
+  async function writeScriptMedia(database, records) {
+    if (!database.objectStoreNames.contains(SCRIPT_STORE)) {
+      throw new Error('O armazenamento de mídias dos scripts não está disponível.');
+    }
+    const transaction = database.transaction(SCRIPT_STORE, 'readwrite');
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(SCRIPT_STORE);
+    store.clear();
+    records.forEach(function (record) { store.put(record.blob, record.id); });
+    await done;
+  }
+
+  function readLocalStorage() {
+    const result = {};
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      result[key] = localStorage.getItem(key);
+    }
+    return result;
+  }
+
+  function writeLocalStorage(values) {
+    localStorage.clear();
+    Object.entries(values).forEach(function (entry) {
+      localStorage.setItem(entry[0], entry[1]);
+    });
+  }
+
+  function validateArchive(zip, file) {
+    if (!file || file.size > 500 * 1024 * 1024) {
+      throw new Error('O backup excede o limite de 500 MB.');
+    }
+    const entries = Object.values(zip.files);
+    if (entries.length > 10000) throw new Error('O backup contém arquivos demais.');
+    let expandedSize = 0;
+    for (const entry of entries) {
+      if (entry.dir) continue;
+      const name = String(entry.name || '');
+      if (name.startsWith('/') || name.split('/').some(function (part) { return part === '..'; })) {
+        throw new Error('O backup contém um caminho interno inválido.');
+      }
+      const size = entry._data && Number(entry._data.uncompressedSize);
+      if (Number.isFinite(size) && size > 0) expandedSize += size;
+      if (Number.isFinite(size) && size > 250 * 1024 * 1024) {
+        throw new Error('Um arquivo interno do backup é grande demais.');
+      }
+      if (expandedSize > 1024 * 1024 * 1024) {
+        throw new Error('O conteúdo descompactado do backup excede 1 GB.');
+      }
+    }
+  }
+
+  async function prepareBackup(file) {
     if (!window.JSZip || !file) throw new Error('Escolha um arquivo de backup .zip.');
-    const zip = await JSZip.loadAsync(file);
+    const zip = await JSZip.loadAsync(file, { checkCRC32: true, createFolders: false });
+    validateArchive(zip, file);
     const manifestFile = zip.file('backup.json');
-    if (!manifestFile) throw new Error('Esse arquivo não parece ser um backup do Sleep My Angel.');
+    if (!manifestFile || manifestFile.dir) {
+      throw new Error('Esse arquivo não parece ser um backup do Sleep My Angel.');
+    }
+
     let manifest;
     try {
       manifest = JSON.parse(await manifestFile.async('string'));
     } catch (error) {
       throw new Error('Não consegui ler as informações deste backup. O arquivo pode estar danificado.');
     }
-    if (!manifest || manifest.format !== 'sleep-my-angel-backup' || !Number.isInteger(manifest.version) || manifest.version < 1 || manifest.version > VERSION || !manifest.stores) {
+
+    if (!manifest || manifest.format !== 'sleep-my-angel-backup' ||
+        !Number.isInteger(manifest.version) || manifest.version < 1 ||
+        manifest.version > VERSION || !manifest.stores ||
+        typeof manifest.stores !== 'object' || Array.isArray(manifest.stores)) {
       throw new Error('Esse backup não é compatível com esta versão do aplicativo.');
     }
+
     const restored = {};
     for (const name of STORES) {
-      const records = manifest.stores[name] || [];
+      const records = manifest.stores[name];
       if (!Array.isArray(records)) throw new Error('O backup está incompleto na seção ' + name + '.');
       restored[name] = [];
-      for (const record of records) restored[name].push(await decodeValue(record, zip));
+      for (const encoded of records) {
+        if (!encoded || typeof encoded !== 'object' || Array.isArray(encoded) ||
+            !Object.prototype.hasOwnProperty.call(encoded, 'id') || encoded.id === null) {
+          throw new Error('O backup contém um registro inválido na seção ' + name + '.');
+        }
+        const record = await decodeValue(encoded, zip);
+        if (!record || typeof record !== 'object' || Array.isArray(record)) {
+          throw new Error('O backup contém um registro inválido na seção ' + name + '.');
+        }
+        restored[name].push(record);
+      }
     }
 
-    const database = await openDatabase();
-    try {
-      await new Promise(function (resolve, reject) {
-        const availableStores = STORES.filter(function (name) { return database.objectStoreNames.contains(name); });
-        const transaction = database.transaction(availableStores, 'readwrite');
-        availableStores.forEach(function (name) {
-          const store = transaction.objectStore(name);
-          store.clear();
-          restored[name].forEach(function (record) { store.put(record); });
-        });
-        transaction.oncomplete = resolve;
-        transaction.onerror = function () { reject(transaction.error || new Error('Falha ao gravar os dados restaurados.')); };
-        transaction.onabort = function () { reject(transaction.error || new Error('A restauração foi interrompida.')); };
-      });
-    } finally {
-      database.close();
-    }
-
-    const scriptRecords = manifest.databases && manifest.databases[SCRIPT_DB_NAME]
-      ? manifest.databases[SCRIPT_DB_NAME][SCRIPT_STORE]
-      : null;
-    if (scriptRecords !== null && scriptRecords !== undefined) {
-      if (!Array.isArray(scriptRecords)) throw new Error('O backup está incompleto nas mídias dos scripts.');
-      const decodedMedia = [];
-      for (const record of scriptRecords) {
-        if (!record || !Object.prototype.hasOwnProperty.call(record, 'id')) {
+    const rawScriptRecords = manifest.databases &&
+      manifest.databases[SCRIPT_DB_NAME] &&
+      manifest.databases[SCRIPT_DB_NAME][SCRIPT_STORE];
+    const decodedMedia = [];
+    if (rawScriptRecords !== undefined && rawScriptRecords !== null) {
+      if (!Array.isArray(rawScriptRecords)) throw new Error('O backup está incompleto nas mídias dos scripts.');
+      for (const record of rawScriptRecords) {
+        if (!record || typeof record !== 'object' || Array.isArray(record) ||
+            !Object.prototype.hasOwnProperty.call(record, 'id') || record.id === null ||
+            !Object.prototype.hasOwnProperty.call(record, 'blob')) {
           throw new Error('O backup contém uma mídia de script inválida.');
         }
         decodedMedia.push({
@@ -215,27 +342,52 @@
           blob: await decodeValue(record.blob, zip)
         });
       }
-      const scriptDatabase = await openScriptDatabase();
-      try {
-        await new Promise(function (resolve, reject) {
-          const transaction = scriptDatabase.transaction(SCRIPT_STORE, 'readwrite');
-          const store = transaction.objectStore(SCRIPT_STORE);
-          store.clear();
-          decodedMedia.forEach(function (record) { store.put(record.blob, record.id); });
-          transaction.oncomplete = resolve;
-          transaction.onerror = function () { reject(transaction.error || new Error('Falha ao restaurar as mídias dos scripts.')); };
-          transaction.onabort = function () { reject(transaction.error || new Error('A restauração das mídias dos scripts foi interrompida.')); };
-        });
-      } finally {
-        scriptDatabase.close();
+    }
+
+    const restoredLocal = manifest.localStorage === undefined ? {} : manifest.localStorage;
+    if (!restoredLocal || typeof restoredLocal !== 'object' || Array.isArray(restoredLocal)) {
+      throw new Error('O backup contém dados locais inválidos.');
+    }
+    for (const [key, value] of Object.entries(restoredLocal)) {
+      if (typeof key !== 'string' || typeof value !== 'string') {
+        throw new Error('O backup contém uma preferência inválida.');
       }
     }
 
-    const restoredLocal = manifest.localStorage && typeof manifest.localStorage === 'object' ? manifest.localStorage : {};
-    localStorage.clear();
-    Object.entries(restoredLocal).forEach(function (entry) {
-      localStorage.setItem(entry[0], entry[1]);
-    });
+    return { stores: restored, scriptMedia: decodedMedia, localStorage: restoredLocal };
+  }
+
+  async function importBackup(file) {
+    const prepared = await prepareBackup(file);
+
+    const database = await openDatabase();
+    const scriptDatabase = await openScriptDatabase();
+    let previousStores;
+    let previousMedia;
+    let previousLocal;
+    try {
+      previousStores = await readStores(database);
+      previousMedia = await readScriptMedia(scriptDatabase);
+      previousLocal = readLocalStorage();
+
+      try {
+        await writeStores(database, prepared.stores);
+        await writeScriptMedia(scriptDatabase, prepared.scriptMedia);
+        writeLocalStorage(prepared.localStorage);
+      } catch (error) {
+        let rollbackError = null;
+        try { await writeStores(database, previousStores); } catch (restoreError) { rollbackError = restoreError; }
+        try { await writeScriptMedia(scriptDatabase, previousMedia); } catch (restoreError) { rollbackError = rollbackError || restoreError; }
+        try { writeLocalStorage(previousLocal); } catch (restoreError) { rollbackError = rollbackError || restoreError; }
+        if (rollbackError) {
+          throw new Error('A restauração falhou e a recuperação automática também encontrou um erro. Não feche o aplicativo; procure suporte. Detalhe: ' + error.message);
+        }
+        throw new Error('A restauração não foi concluída. Os dados anteriores foram recuperados. Detalhe: ' + error.message);
+      }
+    } finally {
+      database.close();
+      scriptDatabase.close();
+    }
   }
 
   let initialized = false;
