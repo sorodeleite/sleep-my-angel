@@ -81,7 +81,7 @@ function setupPinterest({ ipcMain, session }) {
   pinterestSession.setUserAgent(BROWSER_UA);
 
   async function loadSessionCookies() {
-    const urls = ['https://www.pinterest.com/', 'https://www.pinterest.com', 'https://pin.it/'];
+    const urls = ['https://www.pinterest.com/'];
     for (const url of urls) {
       try {
         const list = await pinterestSession.cookies.get({ url: url });
@@ -300,7 +300,8 @@ function setupPinterest({ ipcMain, session }) {
         if (/^https?:/i.test(details.url)) shell.openExternal(details.url);
         return { action: 'deny' };
       });
-      const guardPinterestNavigation = function (event, target) {
+      const guardPinterestNavigation = function (event, navigation) {
+        const target = typeof navigation === 'string' ? navigation : (navigation && navigation.url) || '';
         if (allowedRemote(target, PINTEREST_HOST)) return;
         event.preventDefault();
         if (/^https?:/i.test(target)) shell.openExternal(target);
