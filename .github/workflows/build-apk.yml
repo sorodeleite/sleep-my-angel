@@ -197,13 +197,16 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: sleep my angel v${{ steps.version.outputs.version }} · beta
           body: |
-            sleep my angel · beta 4
+            sleep my angel · beta 5
 
             esta versão reforça o isolamento dos arquivos locais, a segurança das requisições ao Pinterest e a proteção contra falhas de armazenamento e backups inválidos. continue fazendo backups regulares antes de testar versões beta.
 
             esta versão inaugura o canal beta oficial. algumas funções ainda podem apresentar falhas e serão aprimoradas com o feedback de quem testar. faça backups regulares.
 
             **novidades e correções desta beta**
+
+            - aviso discreto quando uma nova atualização é encontrada, sem repetir a notificação da mesma versão
+            - editor de texto rico dos scripts higieniza conteúdo colado e HTML salvo, preservando a formatação segura
 
             - backup agora inclui também imagens e áudios usados nas páginas de scripts
             - restauração mantém compatibilidade com backups anteriores
