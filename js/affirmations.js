@@ -302,25 +302,6 @@
     }
   }
 
-  function readCover(file) {
-    return new Promise(function (resolve, reject) {
-      const image = new Image();
-      const objectUrl = URL.createObjectURL(file);
-      image.onload = function () {
-        const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-        const context = canvas.getContext('2d');
-        if (!context) { URL.revokeObjectURL(objectUrl); reject(new Error('canvas indisponível')); return; }
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        URL.revokeObjectURL(objectUrl);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
-      };
-      image.onerror = function () { URL.revokeObjectURL(objectUrl); reject(new Error('não foi possível ler a capa')); };
-      image.src = objectUrl;
-    });
-  }
 
   async function savePlaylist() {
     if (!selectedQuotes.length) {
