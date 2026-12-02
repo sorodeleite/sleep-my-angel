@@ -1,4 +1,3 @@
-/* ── calendário (estilo little place) ─────────────────────── */
 
 #planner-root {
   --cal-fonte: 'Gowun Batang', Georgia, 'Times New Roman', serif;
@@ -376,7 +375,6 @@
   text-overflow: ellipsis;
 }
 
-/* estilos de quadradinhos */
 #planner-root[data-quadros="cartoes"] .days-grid,
 #planner-root[data-quadros="redondos"] .days-grid {
   gap: 3px;
@@ -416,7 +414,6 @@
   background: var(--cal-hoje);
 }
 
-/* ── modais ───────────────────────────────────────────────── */
 
 #planner-root .cal-modal {
   position: fixed;
@@ -872,7 +869,6 @@
   transform: scale(0.97);
 }
 
-/* tema */
 #planner-root .cal-theme-card {
   width: min(100%, 440px);
   display: flex;
@@ -1077,7 +1073,6 @@
   background: #fffdfc;
 }
 
-/* ── adesivos ─────────────────────────────────────────────── */
 
 #planner-root .stickers-overlay {
   position: absolute;
@@ -1326,7 +1321,6 @@
   text-align: center;
 }
 
-/* ── telinha pequena ──────────────────────────────────────── */
 
 @media (max-width: 760px) {
   #planner-root {
