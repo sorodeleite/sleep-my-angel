@@ -39,7 +39,8 @@ jobs:
           git filter-repo --force \
             --path android/keystore.properties \
             --path android/keystore/ \
-            --invert-paths
+            --invert-paths \\
+            --message-callback '__import__("re").sub(rb"(?im)^Co-authored-by:.*(?:Claude|Anthropic).*(?:\\r?\\n)?", b"", message)'
 
       - name: Force-push rewritten branches and tags
         env:
