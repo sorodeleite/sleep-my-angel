@@ -1,5 +1,6 @@
 package com.u3unicornios.sleepmyangel;
 
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -472,10 +473,10 @@ public class AppUpdaterPlugin extends Plugin {
         try {
             Context context = getContext();
             Uri uri = FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", apkFile());
-            Intent intent = new Intent(Intent.ACTION_VIEW);
+            Intent intent = new Intent(Intent.ACTION_INSTALL_PACKAGE);
             intent.setDataAndType(uri, "application/vnd.android.package-archive");
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            intent.setClipData(ClipData.newRawUri("Sleep My Angel update", uri));
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
             JSObject result = new JSObject();
             result.put("started", true);
