@@ -233,6 +233,36 @@
               </div>
             </div>
 
+            <section class="affirmation-playlist-panel" aria-labelledby="affirmation-playlist-title">
+              <div class="affirmation-playlist-heading">
+                <div>
+                  <h4 id="affirmation-playlist-title">minhas playlists</h4>
+                  <p>selecione afirmações acima e monte uma sequência para ouvir em loop</p>
+                </div>
+              </div>
+              <div class="affirmation-playlist-builder">
+                <label class="affirmation-playlist-name">nome da playlist
+                  <input id="affirmation-playlist-name" class="form-input" type="text" maxlength="50" placeholder="ex.: minha vida ideal">
+                </label>
+                <div class="affirmation-playlist-builder-actions">
+                  <span id="affirmation-selected-count" aria-live="polite">0 afirmações selecionadas</span>
+                  <button class="btn-secondary" id="btn-save-affirmation-playlist" type="button">salvar playlist</button>
+                </div>
+              </div>
+              <div class="affirmation-player-settings">
+                <label>repetir por
+                  <span class="affirmation-duration-input"><input id="affirmation-playlist-minutes" type="number" min="1" max="180" value="10" inputmode="numeric"><span>minutos</span></span>
+                </label>
+                <label class="affirmation-voice-toggle"><input id="affirmation-speak-enabled" type="checkbox" checked> dizer em voz alta</label>
+                <label class="affirmation-voice-select">voz
+                  <select id="affirmation-voice-select" class="form-input" aria-label="voz das afirmações"></select>
+                </label>
+              </div>
+              <div id="affirmation-playlists-list" class="affirmation-playlists-list"></div>
+              <div id="affirmation-playback-status" class="affirmation-playback-status" aria-live="polite">escolha uma playlist para começar</div>
+              <button class="timer-ctrl-btn affirmation-stop-btn" id="btn-stop-affirmation-playlist" type="button" hidden>parar reprodução</button>
+            </section>
+
             <div class="affirmations-grid" id="affirmations-grid"></div>
           </div>
         </section>
