@@ -204,14 +204,14 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: sleep my angel v${{ steps.version.outputs.version }} · beta
           body: |
-            sleep my angel · beta 7
+            sleep my angel · beta 8
 
             **novidades desta versão**
 
-            - capas de áudio agora aceitam imagens, adesivos, GIFs animados e vídeos MP4/WebM
-            - prévia de GIFs e vídeos na edição do áudio
-            - mídias personalizadas ficam salvas no aparelho e incluídas no backup
-            - capas em vídeo aparecem animadas nos cartões; o bloqueio de tela mantém os metadados compatíveis
+            - aviso discreto de nova atualização ao abrir o aplicativo
+            - verificação automática em toda abertura do app
+            - o aviso aparece sempre que houver uma versão nova, mesmo que já tenha sido mostrado antes
+            - a verificação manual continua disponível na área de atualizações, sem disparar o aviso de abertura
 
             continue fazendo backups regulares antes de testar versões beta.
           files: sleep-my-angel.apk
