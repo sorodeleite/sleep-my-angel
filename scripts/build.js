@@ -23,7 +23,7 @@ async function ensureEmojiFont() {
   const expectedSize = 2691100;
   const expectedBlobSha = 'dd87e820d00c206539421ef450132d6d3c711543';
   function gitBlobSha(buffer) {
-    const header = Buffer.from('blob ' + buffer.length + '\\0');
+    const header = Buffer.concat([Buffer.from('blob ' + buffer.length), Buffer.from([0])]);
     return require('crypto').createHash('sha1').update(header).update(buffer).digest('hex');
   }
   if (fs.existsSync(destination)) {
