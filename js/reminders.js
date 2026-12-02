@@ -43,6 +43,7 @@
       document.getElementById('reminder-form').addEventListener('submit', submitForm);
       document.getElementById('reminders-list').addEventListener('click', handleListClick);
     }
+    if (SMA.Backup && typeof SMA.Backup.init === 'function') SMA.Backup.init();
   }
 
   function openModal() {
