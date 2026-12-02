@@ -175,7 +175,9 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: sleep my angel v${{ steps.version.outputs.version }} · beta
           body: |
-            sleep my angel · primeira beta pública
+            sleep my angel · beta 2
+
+            esta versão reforça a segurança do atualizador, a integridade dos backups e o isolamento dos arquivos de áudio. continue fazendo backups regulares antes de testar versões beta.
 
             esta versão inaugura o canal beta oficial. algumas funções ainda podem apresentar falhas e serão aprimoradas com o feedback de quem testar. faça backups regulares.
 
