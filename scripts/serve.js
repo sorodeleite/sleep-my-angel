@@ -69,7 +69,7 @@ function listTracks() {
 function safePath(base, pathname) {
   try {
     const decoded = decodeURIComponent(pathname);
-    if (decoded.includes('\\0')) return null;
+    if (decoded.includes('\0')) return null;
     const target = path.resolve(base, '.' + decoded);
     const relative = path.relative(base, target);
     if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) return null;
