@@ -242,8 +242,8 @@
   }
 
   function validateArchive(zip, file) {
-    if (!file || file.size > 500 * 1024 * 1024) {
-      throw new Error('O backup excede o limite de 500 MB.');
+    if (!file || file.size > 2 * 1024 * 1024 * 1024) {
+      throw new Error('O backup excede o limite de 2 GB.');
     }
     const entries = Object.values(zip.files);
     if (entries.length > 10000) throw new Error('O backup contém arquivos demais.');
@@ -256,7 +256,7 @@
       }
       const size = entry._data && Number(entry._data.uncompressedSize);
       if (Number.isFinite(size) && size > 0) expandedSize += size;
-      if (Number.isFinite(size) && size > 250 * 1024 * 1024) {
+      if (Number.isFinite(size) && size > 500 * 1024 * 1024) {
         throw new Error('Um arquivo interno do backup é grande demais.');
       }
       if (expandedSize > 1024 * 1024 * 1024) {
