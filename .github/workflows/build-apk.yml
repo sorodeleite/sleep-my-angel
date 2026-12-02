@@ -231,6 +231,6 @@ jobs:
             continue fazendo backups regulares antes de testar versões beta.
           files: sleep-my-angel.apk
           prerelease: true
-          make_latest: false
+          make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
