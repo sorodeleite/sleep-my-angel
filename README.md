@@ -37,6 +37,7 @@ leia a [**Política de Privacidade**](https://github.com/sorodeleite/sleep-my-an
 - **contador** de 15 min até o horário da sua escolha, com chuva suave, na janela ou forte com raios, tocando em loop e sumindo junto com o som. a chuva tem volume próprio, então dá pra deixar a meditação em primeiro plano e a chuva baixinha por baixo.
 - **áudio em segundo plano** no Android, com notificação e wake lock pra continuar tocando com a tela apagada.
 - **atualizar app** — não precisa desinstalar pra atualizar: o botão no cartão do perfil baixa a versão nova e instala por cima, mantendo notas, playlists, capas e áudios importados.
+- **backup** — exporte seus dados e arquivos importados em um arquivo ZIP e restaure tudo quando precisar.
 
 <br />
 
@@ -58,6 +59,12 @@ O jeito mais simples de usar o **Sleep My Angel** é baixar o APK pronto. Você 
 Quando houver uma versão nova, você pode usar o botão **Atualizar app** dentro do cartão de perfil, se ele estiver disponível na sua instalação. Também pode voltar à página de [Releases](https://github.com/sorodeleite/sleep-my-angel/releases), baixar o APK mais recente e abri-lo.
 
 Uma atualização normal deve ser assinada com a mesma chave da versão instalada. Assim, o Android permite instalar por cima e os dados locais permanecem no aparelho. **Se o Android disser que o pacote é incompatível ou que a assinatura é diferente, não desinstale antes de fazer backup dos seus dados.** Uma mudança de chave exige remover a versão anterior e instalar a nova; desinstalar pode apagar dados armazenados localmente.
+
+#### backup dos seus dados
+
+No cartão de perfil, use **exportar backup** para criar um arquivo ZIP com suas configurações, notas, playlists, livros, áudios importados, imagens e conteúdos pessoais salvos no aplicativo. No Android, escolha onde guardar ou compartilhar o arquivo quando a janela do sistema aparecer.
+
+Para restaurar, toque em **importar backup** e escolha o ZIP salvo anteriormente. A restauração substitui os dados atuais do aplicativo; por segurança, exporte um backup do estado atual antes de importar outro. Guarde o arquivo em um local seguro e não compartilhe com outras pessoas, pois ele pode conter conteúdos pessoais.
 
 #### segurança e permissões
 
