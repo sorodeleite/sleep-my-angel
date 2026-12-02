@@ -1,6 +1,6 @@
 (function () {
   const SMA = window.SMA;
-  const APP_VERSION = '1.14.6';
+  const APP_VERSION = '1.15.0-beta.1';
   const CHECK_KEY = 'sma_last_update_check';
   const REPO_RELEASES = 'https://github.com/sorodeleite/sleep-my-angel/releases';
   const CHECK_INTERVAL = 12 * 60 * 60 * 1000;
@@ -15,6 +15,7 @@
     apkUrl: '',
     releaseUrl: REPO_RELEASES,
     notes: '',
+    isPrerelease: true,
     downloaded: false,
     downloadedVersion: '',
     canInstall: true,
@@ -72,12 +73,12 @@
     chip.classList.toggle('available', Boolean(state.hasUpdate));
     if (label) {
       label.textContent = state.hasUpdate
-        ? 'nova versão ‧ atualizar'
-        : 'atualizar app';
+        ? 'beta disponível ‧ atualizar'
+        : 'atualizações beta';
     }
     chip.title = state.hasUpdate
-      ? 'nova versão v' + state.latest + ' disponível'
-      : 'verificar se existe uma versão nova';
+      ? 'beta v' + state.latest + ' disponível'
+      : 'verificar atualizações da beta';
   }
 
   function paintVersions() {
@@ -93,7 +94,7 @@
     if (!box) return;
     const notes = shortNotes(state.notes);
     box.textContent = notes;
-    show(box, Boolean(notes) && state.hasUpdate);
+    show(box, Boolean(notes));
   }
 
   function paintActions() {
@@ -123,7 +124,9 @@
         ? 'v' + state.latest + ' baixada e pronta pra instalar. é só tocar em instalar agora.'
         : 'nova versão v' + state.latest + ' disponível. o app atualiza por cima, sem desinstalar.', 'ready');
     } else if (state.latest) {
-      setStatus('você já está na versão mais nova (v' + state.current + ') ‧°', 'ready');
+      setStatus(state.isPrerelease || String(state.current).indexOf('-') !== -1
+        ? 'você está na versão beta mais recente (v' + state.current + ') ‧°'
+        : 'você já está na versão mais nova (v' + state.current + ') ‧°', 'ready');
     } else {
       setStatus('toque em verificar pra procurar uma versão nova.');
     }
@@ -167,6 +170,7 @@
       state.apkUrl = result.apkUrl || '';
       state.releaseUrl = result.releaseUrl || REPO_RELEASES;
       state.notes = result.notes || '';
+      state.isPrerelease = Boolean(result.isPrerelease);
       state.canInstall = result.canInstall !== false;
       if (result.currentVersion) state.current = result.currentVersion;
       state.progress = 0;

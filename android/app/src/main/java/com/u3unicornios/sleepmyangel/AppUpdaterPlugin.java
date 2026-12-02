@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
 
 @CapacitorPlugin(name = "AppUpdater")
 public class AppUpdaterPlugin extends Plugin {
-    private static final String RELEASES_API = "https://api.github.com/repos/sorodeleite/sleep-my-angel/releases/latest";
+    private static final String RELEASES_API = "https://api.github.com/repos/sorodeleite/sleep-my-angel/releases?per_page=20";
     private static final String UPDATE_DIR = "updates";
     private static final String APK_NAME = "sleep-my-angel.apk";
     private static final String VERSION_NAME = "downloaded-version.txt";
@@ -132,25 +132,41 @@ public class AppUpdaterPlugin extends Plugin {
                     while ((read = in.read(chunk)) != -1) buffer.write(chunk, 0, read);
                     body = buffer.toString("UTF-8");
                 }
-                JSONObject release = new JSONObject(body);
-                String tag = release.optString("tag_name", "").trim();
-                String latest = tag.replaceFirst("^[vV]", "");
+                JSONArray releases = new JSONArray(body);
+                JSONObject release = null;
                 String apkUrl = "";
-                JSONArray assets = release.optJSONArray("assets");
-                if (assets != null) {
-                    for (int index = 0; index < assets.length(); index += 1) {
-                        JSONObject asset = assets.getJSONObject(index);
-                        String name = asset.optString("name", "");
-                        if (name.toLowerCase().endsWith(".apk")) {
-                            apkUrl = asset.optString("browser_download_url", "");
-                            break;
+                for (int releaseIndex = 0; releaseIndex < releases.length(); releaseIndex += 1) {
+                    JSONObject candidate = releases.getJSONObject(releaseIndex);
+                    if (candidate.optBoolean("draft", false)) continue;
+                    JSONArray assets = candidate.optJSONArray("assets");
+                    String candidateApk = "";
+                    if (assets != null) {
+                        for (int assetIndex = 0; assetIndex < assets.length(); assetIndex += 1) {
+                            JSONObject asset = assets.getJSONObject(assetIndex);
+                            String name = asset.optString("name", "");
+                            if (name.toLowerCase().endsWith(".apk")) {
+                                candidateApk = asset.optString("browser_download_url", "");
+                                break;
+                            }
                         }
                     }
+                    if (!candidateApk.isEmpty()) {
+                        release = candidate;
+                        apkUrl = candidateApk;
+                        break;
+                    }
                 }
+                if (release == null) {
+                    call.reject("ainda não encontrei uma versão beta publicada com APK");
+                    return;
+                }
+                String tag = release.optString("tag_name", "").trim();
+                String latest = tag.replaceFirst("^[vV]", "");
                 JSObject result = appInfo();
                 result.put("latestVersion", latest);
                 result.put("tag", tag);
                 result.put("notes", release.optString("body", ""));
+                result.put("isPrerelease", release.optBoolean("prerelease", false));
                 result.put("releaseUrl", release.optString("html_url", ""));
                 result.put("apkUrl", apkUrl);
                 result.put("hasUpdate", !apkUrl.isEmpty() && compareVersions(latest, result.getString("version", "0")) > 0);
@@ -321,33 +337,51 @@ public class AppUpdaterPlugin extends Plugin {
     }
 
     private int compareVersions(String left, String right) {
-        int[] a = versionParts(left);
-        int[] b = versionParts(right);
-        int length = Math.max(a.length, b.length);
+        String[] leftParts = normalizeVersion(left).split("-", 2);
+        String[] rightParts = normalizeVersion(right).split("-", 2);
+        String[] leftCore = leftParts[0].split("\\.");
+        String[] rightCore = rightParts[0].split("\\.");
+        int length = Math.max(leftCore.length, rightCore.length);
         for (int index = 0; index < length; index += 1) {
-            int one = index < a.length ? a[index] : 0;
-            int two = index < b.length ? b[index] : 0;
-            if (one > two) return 1;
-            if (one < two) return -1;
+            int one = index < leftCore.length ? parseVersionNumber(leftCore[index]) : 0;
+            int two = index < rightCore.length ? parseVersionNumber(rightCore[index]) : 0;
+            if (one != two) return one > two ? 1 : -1;
+        }
+        boolean leftPre = leftParts.length > 1;
+        boolean rightPre = rightParts.length > 1;
+        if (leftPre != rightPre) return leftPre ? -1 : 1;
+        if (!leftPre) return 0;
+        String[] leftIds = leftParts[1].split("\\.");
+        String[] rightIds = rightParts[1].split("\\.");
+        for (int index = 0; index < Math.max(leftIds.length, rightIds.length); index += 1) {
+            if (index >= leftIds.length) return -1;
+            if (index >= rightIds.length) return 1;
+            String one = leftIds[index];
+            String two = rightIds[index];
+            boolean oneNumeric = one.matches("\\d+");
+            boolean twoNumeric = two.matches("\\d+");
+            if (oneNumeric && twoNumeric) {
+                int comparison = Long.compare(parseVersionNumber(one), parseVersionNumber(two));
+                if (comparison != 0) return comparison;
+            } else if (oneNumeric != twoNumeric) {
+                return oneNumeric ? -1 : 1;
+            } else {
+                int comparison = one.compareTo(two);
+                if (comparison != 0) return comparison;
+            }
         }
         return 0;
     }
 
-    private int[] versionParts(String value) {
-        String clean = String.valueOf(value == null ? "" : value).replaceFirst("^[vV]", "");
-        String[] pieces = clean.split("[^0-9]+");
-        int[] parts = new int[pieces.length];
-        int count = 0;
-        for (String piece : pieces) {
-            if (piece.isEmpty()) continue;
-            try {
-                parts[count] = Integer.parseInt(piece);
-                count += 1;
-            } catch (NumberFormatException ignored) {
-            }
+    private String normalizeVersion(String value) {
+        return String.valueOf(value == null ? "" : value).replaceFirst("^[vV]", "");
+    }
+
+    private int parseVersionNumber(String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException ignored) {
+            return 0;
         }
-        int[] result = new int[count];
-        System.arraycopy(parts, 0, result, 0, count);
-        return result;
     }
 }
