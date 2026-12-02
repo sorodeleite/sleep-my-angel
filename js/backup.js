@@ -60,25 +60,6 @@
     return value;
   }
 
-  async function decodeValue(value, zip) {
-    if (Array.isArray(value)) {
-      const result = [];
-      for (const item of value) result.push(await decodeValue(item, zip));
-      return result;
-    }
-    if (value && typeof value === 'object') {
-      if (typeof value.__smaBlob === 'string') {
-        const file = zip.file(value.__smaBlob);
-        if (!file) throw new Error('O backup está incompleto: um arquivo interno não foi encontrado.');
-        return new Blob([await file.async('uint8array')], { type: value.type || '' });
-      }
-      const result = {};
-      for (const key of Object.keys(value)) result[key] = await decodeValue(value[key], zip);
-      return result;
-    }
-    return value;
-  }
-
   async function exportBackup() {
     if (!window.JSZip || !('indexedDB' in window)) throw new Error('Não foi possível acessar os dados salvos.');
     const zip = new JSZip();
@@ -328,8 +309,8 @@
     const rawScriptRecords = manifest.databases &&
       manifest.databases[SCRIPT_DB_NAME] &&
       manifest.databases[SCRIPT_DB_NAME][SCRIPT_STORE];
-    const decodedMedia = [];
-    if (rawScriptRecords !== undefined && rawScriptRecords !== null) {
+    const decodedMedia = rawScriptRecords === undefined || rawScriptRecords === null ? null : [];
+    if (decodedMedia !== null) {
       if (!Array.isArray(rawScriptRecords)) throw new Error('O backup está incompleto nas mídias dos scripts.');
       for (const record of rawScriptRecords) {
         if (!record || typeof record !== 'object' || Array.isArray(record) ||
@@ -372,12 +353,14 @@
 
       try {
         await writeStores(database, prepared.stores);
-        await writeScriptMedia(scriptDatabase, prepared.scriptMedia);
+        if (prepared.scriptMedia !== null) await writeScriptMedia(scriptDatabase, prepared.scriptMedia);
         writeLocalStorage(prepared.localStorage);
       } catch (error) {
         let rollbackError = null;
         try { await writeStores(database, previousStores); } catch (restoreError) { rollbackError = restoreError; }
-        try { await writeScriptMedia(scriptDatabase, previousMedia); } catch (restoreError) { rollbackError = rollbackError || restoreError; }
+        if (prepared.scriptMedia !== null) {
+          try { await writeScriptMedia(scriptDatabase, previousMedia); } catch (restoreError) { rollbackError = rollbackError || restoreError; }
+        }
         try { writeLocalStorage(previousLocal); } catch (restoreError) { rollbackError = rollbackError || restoreError; }
         if (rollbackError) {
           throw new Error('A restauração falhou e a recuperação automática também encontrou um erro. Não feche o aplicativo; procure suporte. Detalhe: ' + error.message);
