@@ -697,19 +697,19 @@
       }
 
       if (track.isPlaylist) {
+        const editCover = document.createElement('button');
+        editCover.type = 'button';
+        editCover.className = 'card-edit';
+        editCover.textContent = '✎';
+        editCover.setAttribute('aria-label', 'trocar capa da playlist');
+        editCover.addEventListener('click', function (event) {
+          event.stopPropagation();
+          if (!self.playlistCoverEditInput) return;
+          self.playlistCoverEditInput.dataset.playlistId = track.playlistId;
+          self.playlistCoverEditInput.click();
+        });
+        card.appendChild(editCover);
         if (!track.builtin) {
-          const editCover = document.createElement('button');
-          editCover.type = 'button';
-          editCover.className = 'card-edit';
-          editCover.textContent = '✎';
-          editCover.setAttribute('aria-label', 'trocar capa da playlist');
-          editCover.addEventListener('click', function (event) {
-            event.stopPropagation();
-            if (!self.playlistCoverEditInput) return;
-            self.playlistCoverEditInput.dataset.playlistId = track.playlistId;
-            self.playlistCoverEditInput.click();
-          });
-          card.appendChild(editCover);
           const remove = document.createElement('button');
           remove.type = 'button';
           remove.className = 'card-remove';
