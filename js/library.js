@@ -68,6 +68,8 @@
       this.search = '';
       this.activePlaylistId = null;
       this.selectedColor = '#e2ece0';
+      this.playlistCoverDraft = null;
+      this.playlistCoverUrl = '';
       this.grid = SMA.select('#music-grid');
       this.countLabel = SMA.select('#track-count-label');
       this.searchInput = SMA.select('#library-search');
@@ -93,6 +95,11 @@
 
     async init() {
       this.playlists = this.normalizePlaylists(SMA.readJSON('custom_playlists', []));
+      for (const playlist of this.playlists) {
+        if (!playlist.coverMediaId) continue;
+        const record = await SMA.audioStore.get(playlist.coverMediaId);
+        if (record && record.blob) playlist.cover = SMA.audioStore.url(playlist.coverMediaId, record.blob);
+      }
       this.bind();
       await this.loadTracks();
       await this.loadImports();
@@ -145,6 +152,8 @@
             id: String(playlist.id || Date.now() + Math.random()),
             name: playlist.name.slice(0, 60),
             color: playlist.color || '#e2ece0',
+            coverMediaId: String(playlist.coverMediaId || ''),
+            cover: '',
             trackIds: Array.isArray(playlist.trackIds) ? playlist.trackIds.map(String) : []
           };
         });
@@ -348,6 +357,32 @@
         self.savePlaylist();
       });
 
+      this.playlistCoverInput = SMA.select('#playlist-cover-input');
+      this.playlistCoverInput?.addEventListener('change', function (event) {
+        const file = event.target.files && event.target.files[0];
+        event.target.value = '';
+        if (!file || !file.type.startsWith('image/')) return;
+        if (file.size > 15 * 1024 * 1024) {
+          SMA.toast('a capa precisa ter até 15 MB');
+          return;
+        }
+        if (self.playlistCoverUrl) URL.revokeObjectURL(self.playlistCoverUrl);
+        self.playlistCoverDraft = file;
+        self.playlistCoverUrl = URL.createObjectURL(file);
+        const preview = SMA.select('#playlist-cover-preview');
+        if (preview) {
+          preview.textContent = '';
+          const image = document.createElement('img');
+          image.src = self.playlistCoverUrl;
+          image.alt = 'prévia da capa da playlist';
+          preview.appendChild(image);
+        }
+      });
+
+      SMA.select('#btn-playlist-cover')?.addEventListener('click', function () {
+        self.playlistCoverInput?.click();
+      });
+
       SMA.selectAll('.color-option').forEach(function (option) {
         option.addEventListener('click', function () {
           SMA.selectAll('.color-option').forEach(function (item) {
@@ -463,7 +498,7 @@
           builtin: Boolean(playlist.builtin) || playlist.id === CORVO_SECO.id,
           color: playlist.color,
           trackIds: playlist.trackIds,
-          cover: self.coverFor(playlist.id),
+          cover: playlist.cover || self.coverFor(playlist.id),
           fileUrl: ''
         };
       });
@@ -552,7 +587,16 @@
       if (track.isPlaylist) {
         cover.classList.add('playlist-cover');
         cover.style.backgroundColor = track.color;
-        cover.innerHTML = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>';
+        if (track.cover && track.cover !== this.coverFor(track.playlistId)) {
+          const image = document.createElement('img');
+          image.className = 'cover-img';
+          image.src = track.cover;
+          image.alt = '';
+          image.loading = 'lazy';
+          cover.appendChild(image);
+        } else {
+          cover.innerHTML = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>';
+        }
       } else {
         if (track.coverMediaType && track.coverMediaType.startsWith('video/')) {
           const video = document.createElement('video');
@@ -610,6 +654,20 @@
         }
       });
       card.appendChild(play);
+
+      if (!track.isPlaylist && track.category === 'meditacao') {
+        const queueButton = document.createElement('button');
+        queueButton.type = 'button';
+        queueButton.className = 'card-queue-btn';
+        queueButton.textContent = '+ fila';
+        queueButton.setAttribute('aria-label', 'adicionar ' + track.title + ' à fila de meditações');
+        queueButton.addEventListener('click', function (event) {
+          event.stopPropagation();
+          self.player.addToQueue(track);
+          SMA.toast('adicionada à fila ♡');
+        });
+        card.appendChild(queueButton);
+      }
 
       if (track.isPlaylist) {
         if (!track.builtin) {
@@ -712,6 +770,12 @@
     openPlaylistModal() {
       this.playlistName.value = '';
       this.selectedColor = '#e2ece0';
+      this.playlistCoverDraft = null;
+      if (this.playlistCoverUrl) URL.revokeObjectURL(this.playlistCoverUrl);
+      this.playlistCoverUrl = '';
+      const preview = SMA.select('#playlist-cover-preview');
+      if (preview) preview.textContent = '';
+      if (this.playlistCoverInput) this.playlistCoverInput.value = '';
       SMA.selectAll('.color-option').forEach(function (option) {
         option.classList.toggle('selected', option.dataset.color === '#e2ece0');
       });
@@ -760,7 +824,7 @@
       this.playlistHint.textContent = total + (total === 1 ? ' som selecionado' : ' sons selecionados');
     }
 
-    savePlaylist() {
+    async savePlaylist() {
       const name = this.playlistName.value.trim();
       if (!name) {
         SMA.toast('dá um nome pra playlist primeiro');
@@ -773,10 +837,23 @@
         SMA.toast('escolha pelo menos um som');
         return;
       }
+      let coverMediaId = '';
+      if (this.playlistCoverDraft) {
+        try {
+          coverMediaId = await SMA.audioStore.put(this.playlistCoverDraft, { kind: 'cover' });
+          const savedCover = await SMA.audioStore.get(coverMediaId);
+          if (!savedCover || !savedCover.blob) throw new Error('falha ao verificar a capa');
+        } catch (error) {
+          SMA.toast('não consegui guardar a capa da playlist');
+          return;
+        }
+      }
       this.playlists.push({
         id: String(Date.now()),
         name: name.slice(0, 60),
         color: this.selectedColor,
+        coverMediaId: coverMediaId,
+        cover: coverMediaId ? SMA.audioStore.url(coverMediaId, (await SMA.audioStore.get(coverMediaId)).blob) : '',
         trackIds: trackIds
       });
       this.persistPlaylists();
@@ -807,6 +884,7 @@
         id: playlist.id,
         name: playlist.name,
         color: playlist.color,
+        coverMediaId: playlist.coverMediaId || '',
         trackIds: playlist.trackIds
       }));
       SMA.writeJSON('custom_playlists', saved);
