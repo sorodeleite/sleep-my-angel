@@ -49,26 +49,41 @@
 
   function transact(storeName, mode, action) {
     return openDatabase().then(function (database) {
-      if (!database) return null;
-      return new Promise(function (resolve) {
-        const transaction = database.transaction(storeName, mode);
-        const store = transaction.objectStore(storeName);
-        let result = null;
+      if (!database) {
+        if (mode === 'readwrite') throw new Error('O armazenamento local não está disponível.');
+        return null;
+      }
+      return new Promise(function (resolve, reject) {
+        let transaction;
         try {
-          result = action(store);
+          transaction = database.transaction(storeName, mode);
         } catch (error) {
-          resolve(null);
+          if (mode === 'readwrite') reject(error);
+          else resolve(null);
           return;
         }
+        const store = transaction.objectStore(storeName);
+        let result = null;
         transaction.oncomplete = function () {
           resolve(result);
         };
         transaction.onerror = function () {
-          resolve(null);
+          const error = transaction.error || new Error('Falha ao acessar os dados salvos.');
+          if (mode === 'readwrite') reject(error);
+          else resolve(null);
         };
         transaction.onabort = function () {
-          resolve(null);
+          const error = transaction.error || new Error('A operação no armazenamento foi interrompida.');
+          if (mode === 'readwrite') reject(error);
+          else resolve(null);
         };
+        try {
+          result = action(store);
+        } catch (error) {
+          try { transaction.abort(); } catch (abortError) { void abortError; }
+          if (mode === 'readwrite') reject(error);
+          else resolve(null);
+        }
       });
     });
   }

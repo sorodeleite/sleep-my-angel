@@ -28,12 +28,48 @@ function trackFromFile(category, filePath, prefix) {
   };
 }
 
+function isInsideDirectory(root, target) {
+  const relative = path.relative(root, target);
+  return relative === '' || (relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative));
+}
+
+function audioRoot() {
+  return path.join(__dirname, 'audios');
+}
+
 function tracksFromDirectory(category, directory, prefix) {
-  if (!fs.existsSync(directory)) return [];
-  return fs.readdirSync(directory)
+  let root;
+  let selected;
+  try {
+    root = fs.realpathSync(audioRoot());
+    selected = fs.realpathSync(directory);
+  } catch (error) {
+    return [];
+  }
+  try {
+    if (!isInsideDirectory(root, selected) || !fs.statSync(selected).isDirectory()) return [];
+  } catch (error) {
+    return [];
+  }
+  let names;
+  try {
+    names = fs.readdirSync(selected);
+  } catch (error) {
+    return [];
+  }
+  return names
     .filter((fileName) => AUDIO_PATTERN.test(fileName))
     .sort((a, b) => a.localeCompare(b, 'pt-BR'))
-    .map((fileName) => trackFromFile(category, path.join(directory, fileName), prefix));
+    .map((fileName) => {
+      try {
+        const candidate = fs.realpathSync(path.join(selected, fileName));
+        if (!isInsideDirectory(root, candidate) || !fs.statSync(candidate).isFile()) return null;
+        return trackFromFile(category, candidate, prefix);
+      } catch (error) {
+        return null;
+      }
+    })
+    .filter(Boolean);
 }
 
 function booksRoot() {
@@ -42,11 +78,16 @@ function booksRoot() {
 
 function safeBookPath(relativePath) {
   if (typeof relativePath !== 'string') return null;
-  const root = booksRoot();
-  const target = path.resolve(__dirname, relativePath);
-  if (target !== root && !target.startsWith(root + path.sep)) return null;
-  if (!/\.(epub|pdf|txt|md)$/i.test(target)) return null;
-  return target;
+  try {
+    const root = fs.realpathSync(booksRoot());
+    const target = fs.realpathSync(path.resolve(__dirname, relativePath));
+    if (!isInsideDirectory(root, target)) return null;
+    if (!/\.(epub|pdf|txt|md)$/i.test(target)) return null;
+    if (!fs.statSync(target).isFile()) return null;
+    return target;
+  } catch (error) {
+    return null;
+  }
 }
 
 function scriptFile() {
@@ -106,8 +147,10 @@ function createWindow() {
     return { action: 'deny' };
   });
 
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith('file://')) event.preventDefault();
+  const appEntry = pathToFileURL(path.join(__dirname, 'index.html')).href;
+  mainWindow.webContents.on('will-navigate', (event, navigation) => {
+    const url = typeof navigation === 'string' ? navigation : (navigation && navigation.url) || '';
+    if (url !== appEntry) event.preventDefault();
   });
 
   mainWindow.loadFile(path.join(__dirname, 'index.html'));
@@ -144,15 +187,18 @@ ipcMain.on('window-control', (event, action) => {
 ipcMain.handle('get-audios', () => {
   const tracks = [];
   CATEGORIES.forEach((category) => {
-    tracks.push.apply(tracks, tracksFromDirectory(category, path.join(__dirname, 'audios', category), category));
+    tracks.push.apply(tracks, tracksFromDirectory(category, path.join(audioRoot(), category), category));
   });
   return tracks;
 });
 
 ipcMain.handle('select-audio-folder', async () => {
   if (!mainWindow) return [];
+  const root = audioRoot();
+  if (!fs.existsSync(root)) return [];
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'escolha uma pasta de áudios',
+    title: 'escolha uma pasta dentro de audios',
+    defaultPath: root,
     properties: ['openDirectory', 'multiSelections']
   });
   if (result.canceled) return [];

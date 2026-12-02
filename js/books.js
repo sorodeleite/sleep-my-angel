@@ -598,7 +598,9 @@
           }));
           imported += 1;
         }
-      } catch (error) {}
+      } catch (error) {
+        SMA.toast('não consegui importar ' + file.name + '. confira o espaço disponível e tente novamente.', 'error');
+      }
     }
     if (imported > 0) {
       persistImported();
@@ -612,9 +614,10 @@
     }
   }
 
-  function removeBook(book) {
+  async function removeBook(book) {
     if (!window.confirm('tirar "' + book.title + '" da estante?')) return;
-    if (book.fileId && SMA.bookStore) SMA.bookStore.remove(book.fileId);
+    try {
+      if (book.fileId && SMA.bookStore) await SMA.bookStore.remove(book.fileId);
     importedMeta = importedMeta.filter(function (item) { return item.id !== book.id; });
     persistImported();
     delete coverOverrides[book.id];
@@ -630,6 +633,9 @@
     books = books.filter(function (item) { return item.id !== book.id; });
     render();
     SMA.toast('livro removido');
+    } catch (error) {
+      SMA.toast('não consegui remover o arquivo do livro. seus dados foram mantidos.', 'error');
+    }
   }
 
   function parseTweetId(value) {

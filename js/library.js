@@ -399,9 +399,15 @@
         const file = event.target.files && event.target.files[0];
         event.target.value = '';
         if (!file) return;
-        const id = await SMA.audioStore.put(file);
+        let id;
+        try {
+          id = await SMA.audioStore.put(file);
+        } catch (error) {
+          SMA.toast('não consegui guardar esse áudio. confira o espaço disponível e tente novamente.', 'error');
+          return;
+        }
         if (!id) {
-          SMA.toast('não consegui guardar esse áudio');
+          SMA.toast('não consegui guardar esse áudio', 'error');
           return;
         }
         self.pendingAudioId = id;
@@ -931,7 +937,13 @@
           if (track.category === 'custom' || track.isPlaylist) return false;
           return track.fileName === file.name || track.originalFileName === file.name;
         });
-        const id = await SMA.audioStore.put(file);
+        let id = null;
+        try {
+          id = await SMA.audioStore.put(file);
+        } catch (error) {
+          SMA.toast('não consegui salvar ' + file.name + '. o arquivo ficará de fora.', 'error');
+          continue;
+        }
         if (existing && id) {
           existing.fileUrl = SMA.audioStore.url(id, file);
           existing.fileName = file.name;

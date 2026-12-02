@@ -276,6 +276,10 @@
     if (!manifestFile || manifestFile.dir) {
       throw new Error('Esse arquivo não parece ser um backup do Sleep My Angel.');
     }
+    const manifestSize = manifestFile._data && Number(manifestFile._data.uncompressedSize);
+    if (Number.isFinite(manifestSize) && manifestSize > 64 * 1024 * 1024) {
+      throw new Error('As informações do backup excedem o limite permitido.');
+    }
 
     let manifest;
     try {
@@ -296,13 +300,21 @@
       const records = manifest.stores[name] === undefined ? [] : manifest.stores[name];
       if (!Array.isArray(records)) throw new Error('O backup está incompleto na seção ' + name + '.');
       restored[name] = [];
+      const seenIds = new Set();
       for (const encoded of records) {
         if (!encoded || typeof encoded !== 'object' || Array.isArray(encoded) ||
             !Object.prototype.hasOwnProperty.call(encoded, 'id') || encoded.id === null) {
           throw new Error('O backup contém um registro inválido na seção ' + name + '.');
         }
+        const idType = typeof encoded.id;
+        if ((idType !== 'string' && !(idType === 'number' && Number.isFinite(encoded.id))) ||
+            seenIds.has(idType + ':' + String(encoded.id))) {
+          throw new Error('O backup contém identificadores inválidos ou duplicados na seção ' + name + '.');
+        }
+        seenIds.add(idType + ':' + String(encoded.id));
         const record = await decodeValue(encoded, zip);
-        if (!record || typeof record !== 'object' || Array.isArray(record)) {
+        if (!record || typeof record !== 'object' || Array.isArray(record) ||
+            record.id !== encoded.id) {
           throw new Error('O backup contém um registro inválido na seção ' + name + '.');
         }
         restored[name].push(record);
@@ -315,12 +327,19 @@
     const decodedMedia = rawScriptRecords === undefined || rawScriptRecords === null ? null : [];
     if (decodedMedia !== null) {
       if (!Array.isArray(rawScriptRecords)) throw new Error('O backup está incompleto nas mídias dos scripts.');
+      const seenMediaIds = new Set();
       for (const record of rawScriptRecords) {
         if (!record || typeof record !== 'object' || Array.isArray(record) ||
             !Object.prototype.hasOwnProperty.call(record, 'id') || record.id === null ||
             !Object.prototype.hasOwnProperty.call(record, 'blob')) {
           throw new Error('O backup contém uma mídia de script inválida.');
         }
+        const idType = typeof record.id;
+        if ((idType !== 'string' && !(idType === 'number' && Number.isFinite(record.id))) ||
+            seenMediaIds.has(idType + ':' + String(record.id))) {
+          throw new Error('O backup contém mídias com identificadores inválidos ou duplicados.');
+        }
+        seenMediaIds.add(idType + ':' + String(record.id));
         decodedMedia.push({
           id: record.id,
           blob: await decodeValue(record.blob, zip)
