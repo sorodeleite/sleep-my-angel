@@ -2,7 +2,9 @@
   const DB_NAME = 'sleep-my-angel';
   const DB_VERSION = 4;
   const STORES = ['imported-audio', 'imported-books', 'offline-docs', 'mood-boards', 'mood-folders', 'mood-pins', 'mood-images', 'shift-images'];
-  const VERSION = 1;
+  const VERSION = 2;
+  const SCRIPT_DB_NAME = 'sma_scripts_media';
+  const SCRIPT_STORE = 'blobs';
 
   function openDatabase() {
     return new Promise(function (resolve, reject) {
@@ -14,6 +16,20 @@
       };
       request.onsuccess = function () { resolve(request.result); };
       request.onerror = function () { reject(request.error || new Error('Não consegui abrir os dados do aplicativo.')); };
+      request.onblocked = function () { reject(new Error('Feche outras telas do Sleep My Angel e tente novamente.')); };
+    });
+  }
+
+  function openScriptDatabase() {
+    return new Promise(function (resolve, reject) {
+      const request = indexedDB.open(SCRIPT_DB_NAME, 1);
+      request.onupgradeneeded = function () {
+        if (!request.result.objectStoreNames.contains(SCRIPT_STORE)) {
+          request.result.createObjectStore(SCRIPT_STORE);
+        }
+      };
+      request.onsuccess = function () { resolve(request.result); };
+      request.onerror = function () { reject(request.error || new Error('Não consegui acessar as mídias dos scripts.')); };
       request.onblocked = function () { reject(new Error('Feche outras telas do Sleep My Angel e tente novamente.')); };
     });
   }
@@ -84,6 +100,26 @@
     } finally {
       database.close();
     }
+
+    const scriptDatabase = await openScriptDatabase();
+    const scriptMedia = [];
+    try {
+      if (scriptDatabase.objectStoreNames.contains(SCRIPT_STORE)) {
+        const transaction = scriptDatabase.transaction(SCRIPT_STORE, 'readonly');
+        const store = transaction.objectStore(SCRIPT_STORE);
+        const keys = await requestValue(store.getAllKeys());
+        const blobs = await requestValue(store.getAll());
+        for (let index = 0; index < keys.length; index += 1) {
+          scriptMedia.push({
+            id: keys[index],
+            blob: await encodeValue(blobs[index], zip, counter)
+          });
+        }
+      }
+    } finally {
+      scriptDatabase.close();
+    }
+
     const local = {};
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
@@ -153,6 +189,37 @@
       });
     } finally {
       database.close();
+    }
+
+    const scriptRecords = manifest.databases && manifest.databases[SCRIPT_DB_NAME]
+      ? manifest.databases[SCRIPT_DB_NAME][SCRIPT_STORE]
+      : null;
+    if (scriptRecords !== null && scriptRecords !== undefined) {
+      if (!Array.isArray(scriptRecords)) throw new Error('O backup está incompleto nas mídias dos scripts.');
+      const decodedMedia = [];
+      for (const record of scriptRecords) {
+        if (!record || !Object.prototype.hasOwnProperty.call(record, 'id')) {
+          throw new Error('O backup contém uma mídia de script inválida.');
+        }
+        decodedMedia.push({
+          id: record.id,
+          blob: await decodeValue(record.blob, zip)
+        });
+      }
+      const scriptDatabase = await openScriptDatabase();
+      try {
+        await new Promise(function (resolve, reject) {
+          const transaction = scriptDatabase.transaction(SCRIPT_STORE, 'readwrite');
+          const store = transaction.objectStore(SCRIPT_STORE);
+          store.clear();
+          decodedMedia.forEach(function (record) { store.put(record.blob, record.id); });
+          transaction.oncomplete = resolve;
+          transaction.onerror = function () { reject(transaction.error || new Error('Falha ao restaurar as mídias dos scripts.')); };
+          transaction.onabort = function () { reject(transaction.error || new Error('A restauração das mídias dos scripts foi interrompida.')); };
+        });
+      } finally {
+        scriptDatabase.close();
+      }
     }
 
     const restoredLocal = manifest.localStorage && typeof manifest.localStorage === 'object' ? manifest.localStorage : {};
