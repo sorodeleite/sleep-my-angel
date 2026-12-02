@@ -50,7 +50,7 @@
     catch (error) { SMA.toast('não consegui salvar essa preferência', 'error'); return; }
     applyEmojiMode(selected);
     renderEmojiSettings();
-    SMA.toast(selected === 'iphone' ? 'emojis no estilo iPhone ♡' : 'emojis no estilo Android ♡');
+
   }
 
   function modalMarkup() {

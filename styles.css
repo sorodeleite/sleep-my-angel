@@ -52,7 +52,7 @@
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, var(--sma-emoji-font), sans-serif;
+  font-family: 'Plus Jakarta Sans', var(--sma-emoji-font), -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-app);
   color: var(--text-main);
   height: 100vh;
@@ -745,6 +745,329 @@ body {
 
 .btn-secondary:hover {
   background: var(--bg-subtle);
+}
+
+.affirmation-volume-control,
+.playlist-cover-picker {
+  flex: 1 1 180px;
+}
+
+.affirmation-volume-row,
+.playlist-cover-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.affirmation-volume-row input {
+  width: min(180px, 100%);
+  accent-color: #242428;
+}
+
+.affirmation-volume-row output {
+  min-width: 42px;
+  color: var(--text-main);
+  font-size: 11px;
+}
+
+.affirmation-playlist-cover-preview img,
+.playlist-cover-preview img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.affirmation-playlist-cover {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.affirmation-playlist-meta {
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+}
+
+.playlist-cover-preview {
+  min-width: 48px;
+  min-height: 1px;
+}
+
+.card-queue-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 3;
+  border: 1px solid rgba(24,24,26,.12);
+  border-radius: 999px;
+  background: rgba(255,255,255,.94);
+  color: #252529;
+  padding: 5px 9px;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.music-card {
+  position: relative;
+}
+
+.expanded-queue {
+  width: min(100%, 420px);
+  margin: 20px auto 0;
+  text-align: left;
+}
+
+.expanded-queue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+  font-size: 12px;
+}
+
+.expanded-queue-head button,
+.expanded-queue-item button {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font: inherit;
+}
+
+.expanded-queue-list {
+  display: grid;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.expanded-queue-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255,255,255,.72);
+  color: var(--text-main);
+  font-size: 11px;
+}
+
+.expanded-queue-empty {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.affirmation-playlist-panel {
+  margin: 28px 0 24px;
+  padding: 20px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card, #fff);
+}
+
+.affirmation-playlist-heading h4 {
+  margin: 0 0 5px;
+  color: var(--text-main);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.affirmation-playlist-heading p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.affirmation-playlist-builder {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.affirmation-playlist-name,
+.affirmation-player-settings > label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.affirmation-playlist-name {
+  flex: 1 1 210px;
+}
+
+.affirmation-playlist-name .form-input,
+.affirmation-voice-select .form-input {
+  width: 100%;
+  min-height: 40px;
+}
+
+.affirmation-playlist-builder-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+#affirmation-selected-count {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.affirmation-player-settings {
+  display: flex;
+  align-items: end;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.affirmation-duration-input {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-main);
+  font-weight: 500;
+}
+
+.affirmation-duration-input input {
+  width: 72px;
+  min-height: 38px;
+  padding: 7px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--text-main);
+  font: inherit;
+}
+
+.affirmation-voice-toggle {
+  flex-direction: row !important;
+  align-items: center;
+  align-self: center;
+  gap: 8px !important;
+  color: var(--text-main) !important;
+  font-weight: 500 !important;
+}
+
+.affirmation-voice-toggle input {
+  accent-color: #18181a;
+}
+
+.affirmation-voice-select {
+  flex: 1 1 190px;
+  min-width: 160px;
+}
+
+.affirmation-playlists-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.affirmation-playlist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 13px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.affirmation-playlist-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.affirmation-playlist-meta strong {
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.affirmation-playlist-meta span,
+.affirmation-playlists-empty {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.affirmation-playlist-actions,
+.affirmation-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.affirmation-playlist-actions .btn-secondary {
+  white-space: nowrap;
+}
+
+.affirmation-playback-status {
+  margin-top: 13px;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.affirmation-stop-btn {
+  display: block;
+  margin: 12px auto 0;
+  padding: 9px 22px;
+  font-size: 12px;
+}
+
+.affirmation-stop-btn[hidden] {
+  display: none;
+}
+
+.affirmation-card.is-selected {
+  border-color: #8d8d93;
+  box-shadow: 0 0 0 1px #8d8d93;
+}
+
+.affirmation-select-btn[aria-pressed="true"] {
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .affirmation-playlist-panel {
+    padding: 15px;
+  }
+
+  .affirmation-playlist-row {
+    align-items: flex-start;
+  }
+
+  .affirmation-playlist-actions {
+    flex-shrink: 0;
+  }
+
+  .affirmation-player-settings {
+    align-items: flex-start;
+    gap: 13px;
+  }
 }
 
 .affirmations-grid {
@@ -1649,6 +1972,15 @@ body {
 }
 
 .music-card:hover .card-edit {
+  opacity: 1;
+}
+
+.music-card.is-playlist .card-edit {
+  right: 46px;
+  opacity: 0;
+}
+
+.music-card.is-playlist:hover .card-edit {
   opacity: 1;
 }
 
@@ -5674,10 +6006,12 @@ body {
   z-index: 3000;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
-  gap: 28px;
-  padding: 32px 28px max(32px, env(safe-area-inset-bottom, 0));
+  gap: 18px;
+  padding: max(76px, env(safe-area-inset-top, 0)) 28px max(32px, env(safe-area-inset-bottom, 0));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: linear-gradient(145deg, color-mix(in srgb, var(--player-tint) 72%, white), #f8f8fa 78%);
   opacity: 0;
   pointer-events: none;
@@ -5685,6 +6019,15 @@ body {
   transition: opacity .22s ease, transform .22s ease;
 }
 .expanded-player.open { opacity: 1; pointer-events: auto; transform: none; }
+@media (max-height: 760px) {
+  .expanded-art-wrap { width: min(48vh, 250px); }
+  .expanded-player { gap: 12px; }
+  .expanded-info h2 { font-size: 20px; }
+  .expanded-info p { font-size: 14px; }
+}
+@media (max-width: 600px) {
+  .expanded-player { padding-left: 18px; padding-right: 18px; }
+}
 .expanded-close {
   position: absolute; top: max(24px, env(safe-area-inset-top, 0)); right: 24px;
   width: 38px; height: 38px; border: 0; border-radius: 50%;
@@ -6199,6 +6542,46 @@ html[data-theme="dark"] #modal-recipe .btn-secondary {
   min-height: 70vh;
 }
 
+/* visualização ampliada dos scripts */
+body.scripts-focus-mode .titlebar,
+body.scripts-focus-mode .top-mello-widget,
+body.scripts-focus-mode .nav-tabs,
+body.scripts-focus-mode .bottom-player {
+  display: none !important;
+}
+
+body.scripts-focus-mode .tab-content-area {
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+}
+
+body.scripts-focus-mode #tab-scripts,
+body.scripts-focus-mode .scripts-root,
+body.scripts-focus-mode .scripts-shell,
+body.scripts-focus-mode .scripts-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+body.scripts-focus-mode .scripts-shell {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+body.scripts-focus-mode .scripts-page-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+
 .scripts-shell {
   display: grid;
   grid-template-columns: 230px minmax(0, 1fr);
@@ -6364,6 +6747,18 @@ html[data-theme="dark"] #modal-recipe .btn-secondary {
   padding: 10px 16px;
   border-bottom: 1px solid #f2e8e2;
   background: #ffffff;
+}
+
+.scripts-topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.scripts-focus-btn {
+  white-space: nowrap;
 }
 
 .scripts-topbar-left {

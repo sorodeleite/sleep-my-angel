@@ -27,6 +27,12 @@
   let quotes = [];
   let activeIndex = 0;
   let elements = {};
+  let playlists = [];
+  let selectedQuotes = [];
+  let playback = null;
+  let availableVoices = [];
+  let playlistCoverFile = null;
+  let affirmationVolume = SMA.readJSON('sma_affirmation_volume', 1);
 
   function normalize(item) {
     return {
@@ -45,22 +51,196 @@
     return DEFAULTS.slice();
   }
 
-  function speak(text) {
+  function loadPlaylists() {
+    const saved = SMA.readJSON('user_affirmation_playlists', []);
+    if (!Array.isArray(saved)) return [];
+    return saved.map(function (playlist, index) {
+      return {
+        id: String(playlist.id || ('playlist-' + index)),
+        name: String(playlist.name || 'minha playlist').trim().slice(0, 50),
+        cover: '',
+        coverMediaId: String(playlist.coverMediaId || ''),
+        items: Array.isArray(playlist.items) ? playlist.items.map(normalize).filter(function (item) {
+          return item.quote.length > 0;
+        }) : []
+      };
+    }).filter(function (playlist) { return playlist.items.length > 0; });
+  }
+
+  function savePlaylists() {
+    SMA.writeJSON('user_affirmation_playlists', playlists);
+  }
+
+  function getVoices() {
+    if (!('speechSynthesis' in window)) return [];
+    availableVoices = window.speechSynthesis.getVoices() || [];
+    const select = elements.voice;
+    if (!select) return availableVoices;
+    const previous = select.value;
+    select.textContent = '';
+    const portuguese = availableVoices.filter(function (voice) {
+      return voice.lang && voice.lang.toLowerCase().startsWith('pt');
+    });
+    const options = portuguese.length ? portuguese : availableVoices;
+    options.forEach(function (voice) {
+      const option = document.createElement('option');
+      option.value = voice.voiceURI;
+      option.textContent = voice.name + (voice.lang ? ' · ' + voice.lang : '');
+      select.appendChild(option);
+    });
+    if (options.some(function (voice) { return voice.voiceURI === previous; })) select.value = previous;
+    return availableVoices;
+  }
+
+  function selectedVoice() {
+    const value = elements.voice && elements.voice.value;
+    return availableVoices.find(function (voice) { return voice.voiceURI === value; }) || null;
+  }
+
+  function speak(text, onEnd) {
     if (!('speechSynthesis' in window)) {
-      SMA.toast('seu navegador não tem voz para ler as afirmações');
+      SMA.toast('seu aparelho não disponibilizou leitura em voz alta');
+      if (onEnd) onEnd();
       return;
     }
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(String(text).replace(/^"|"$/g, ''));
+    const utterance = new SpeechSynthesisUtterance(String(text).replace(/^“|”$/g, ''));
     utterance.lang = 'pt-BR';
     utterance.rate = 0.84;
     utterance.pitch = 0.95;
-    const voices = window.speechSynthesis.getVoices();
-    const portuguese = voices.find(function (voice) {
+    utterance.volume = Math.max(0, Math.min(1, affirmationVolume));
+    utterance.voice = selectedVoice() || availableVoices.find(function (voice) {
       return voice.lang && voice.lang.toLowerCase().startsWith('pt');
-    });
-    if (portuguese) utterance.voice = portuguese;
+    }) || null;
+    if (onEnd) {
+      utterance.onend = onEnd;
+      utterance.onerror = onEnd;
+    }
     window.speechSynthesis.speak(utterance);
+  }
+
+  function stopPlayback(message) {
+    if (playback && playback.interval) clearInterval(playback.interval);
+    if (playback && playback.nextTimeout) clearTimeout(playback.nextTimeout);
+    playback = null;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (elements.stop) elements.stop.hidden = true;
+    if (elements.status) elements.status.textContent = message || 'reprodução pausada';
+  }
+
+  function updatePlaybackStatus() {
+    if (!playback || !elements.status) return;
+    const remaining = Math.max(0, Math.ceil((playback.endsAt - Date.now()) / 1000));
+    const minutes = Math.floor(remaining / 60);
+    const seconds = String(remaining % 60).padStart(2, '0');
+    elements.status.textContent = playback.name + ' · ' + minutes + ':' + seconds + ' restantes';
+    if (remaining <= 0) stopPlayback('sessão concluída · descanse no sentimento do desejo realizado');
+  }
+
+  function playNext() {
+    if (!playback) return;
+    if (Date.now() >= playback.endsAt) {
+      stopPlayback('sessão concluída · descanse no sentimento do desejo realizado');
+      return;
+    }
+    const item = playback.items[playback.index % playback.items.length];
+    playback.index += 1;
+    activeIndex = quotes.findIndex(function (quote) {
+      return quote.quote === item.quote && quote.author === item.author;
+    });
+    if (activeIndex >= 0) render();
+    if (elements.status) {
+      const remaining = Math.max(0, Math.ceil((playback.endsAt - Date.now()) / 1000));
+      elements.status.textContent = playback.name + ' · afirmação ' + (((playback.index - 1) % playback.items.length) + 1) + ' de ' + playback.items.length + ' · ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
+    }
+    if (elements.speak && elements.speak.checked) {
+      speak(item.quote, function () {
+        if (playback) playNext();
+      });
+    } else {
+      playback.nextTimeout = setTimeout(playNext, 3500);
+    }
+  }
+
+  function startPlaylist(playlist) {
+    if (!playlist || !playlist.items || !playlist.items.length) return;
+    stopPlayback('');
+    const input = elements.minutes;
+    const duration = Math.max(1, Math.min(180, Number(input && input.value) || 10));
+    if (input) input.value = String(duration);
+    playback = {
+      name: playlist.name,
+      items: playlist.items.slice(),
+      index: 0,
+      endsAt: Date.now() + duration * 60000,
+      interval: null,
+      nextTimeout: null
+    };
+    if (elements.stop) elements.stop.hidden = false;
+    playback.interval = setInterval(updatePlaybackStatus, 1000);
+    playNext();
+  }
+
+  function renderPlaylists() {
+    if (!elements.playlists) return;
+    elements.playlists.textContent = '';
+    if (!playlists.length) {
+      const empty = document.createElement('p');
+      empty.className = 'affirmation-playlists-empty';
+      empty.textContent = 'suas playlists salvas vão aparecer aqui';
+      elements.playlists.appendChild(empty);
+      return;
+    }
+    playlists.forEach(function (playlist, index) {
+      const row = document.createElement('div');
+      row.className = 'affirmation-playlist-row';
+      const meta = document.createElement('div');
+      meta.className = 'affirmation-playlist-meta';
+      const cover = document.createElement('img');
+      cover.className = 'affirmation-playlist-cover';
+      cover.alt = '';
+      cover.src = playlist.cover || 'assets/images/default_meditacao.jpg';
+      const name = document.createElement('strong');
+      name.textContent = playlist.name;
+      const count = document.createElement('span');
+      count.textContent = playlist.items.length + (playlist.items.length === 1 ? ' afirmação' : ' afirmações');
+      meta.appendChild(cover);
+      meta.appendChild(name);
+      meta.appendChild(count);
+      const actions = document.createElement('div');
+      actions.className = 'affirmation-playlist-actions';
+      const changeCover = document.createElement('button');
+      changeCover.type = 'button';
+      changeCover.className = 'action-btn';
+      changeCover.textContent = '✎ capa';
+      changeCover.addEventListener('click', function () {
+        const picker = elements.coverEdit;
+        if (!picker) return;
+        picker.dataset.playlistId = playlist.id;
+        picker.click();
+      });
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 'btn-secondary';
+      play.textContent = '▶ repetir';
+      play.addEventListener('click', function () { startPlaylist(playlist); });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'action-btn';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', 'excluir playlist ' + playlist.name);
+      remove.addEventListener('click', function () {
+        playlists.splice(index, 1);
+        savePlaylists();
+        renderPlaylists();
+      });
+      actions.appendChild(changeCover);
+      actions.appendChild(play);
+      actions.appendChild(remove);
+      row.appendChild(meta);
+      row.appendChild(actions);
+      elements.playlists.appendChild(row);
+    });
   }
 
   function render() {
@@ -74,13 +254,27 @@
 
     quotes.forEach(function (item, index) {
       const card = document.createElement('article');
-      card.className = 'affirmation-card';
+      card.className = 'affirmation-card' + (selectedQuotes.indexOf(index) >= 0 ? ' is-selected' : '');
       const text = document.createElement('p');
       text.textContent = '“' + item.quote + '”';
       const footer = document.createElement('div');
       footer.className = 'affirmation-footer';
       const author = document.createElement('span');
       author.textContent = item.author;
+      const actions = document.createElement('div');
+      actions.className = 'affirmation-card-actions';
+      const select = document.createElement('button');
+      select.type = 'button';
+      select.className = 'action-btn affirmation-select-btn';
+      select.textContent = selectedQuotes.indexOf(index) >= 0 ? '✓ selecionada' : '+ playlist';
+      select.setAttribute('aria-pressed', selectedQuotes.indexOf(index) >= 0 ? 'true' : 'false');
+      select.addEventListener('click', function () {
+        const position = selectedQuotes.indexOf(index);
+        if (position >= 0) selectedQuotes.splice(position, 1);
+        else selectedQuotes.push(index);
+        render();
+        updateSelectedCount();
+      });
       const play = document.createElement('button');
       play.type = 'button';
       play.className = 'action-btn';
@@ -91,12 +285,62 @@
         render();
         speak(item.quote);
       });
+      actions.appendChild(select);
+      actions.appendChild(play);
       footer.appendChild(author);
-      footer.appendChild(play);
+      footer.appendChild(actions);
       card.appendChild(text);
       card.appendChild(footer);
       elements.grid.appendChild(card);
     });
+    updateSelectedCount();
+  }
+
+  function updateSelectedCount() {
+    if (elements.selectedCount) {
+      elements.selectedCount.textContent = selectedQuotes.length + (selectedQuotes.length === 1 ? ' afirmação selecionada' : ' afirmações selecionadas');
+    }
+  }
+
+
+  async function savePlaylist() {
+    if (!selectedQuotes.length) {
+      SMA.toast('selecione pelo menos uma afirmação');
+      return;
+    }
+    const nameInput = elements.playlistName;
+    const name = String(nameInput && nameInput.value || '').trim() || 'minhas afirmações';
+    const items = selectedQuotes.map(function (index) { return quotes[index]; }).filter(Boolean);
+    if (!items.length) return;
+    let coverMediaId = '';
+    let cover = '';
+    if (playlistCoverFile) {
+      try {
+        coverMediaId = await SMA.audioStore.put(playlistCoverFile, { kind: 'cover' });
+        const record = await SMA.audioStore.get(coverMediaId);
+        if (!record || !record.blob) throw new Error('falha ao verificar a capa');
+        cover = SMA.audioStore.url(coverMediaId, record.blob);
+      } catch (error) {
+        SMA.toast('não consegui guardar essa capa');
+        return;
+      }
+    }
+    playlists.push({
+      id: 'affirmation-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      name: name.slice(0, 50),
+      cover: cover,
+      coverMediaId: coverMediaId,
+      items: items.map(normalize)
+    });
+    savePlaylists();
+    selectedQuotes = [];
+    if (nameInput) nameInput.value = '';
+    playlistCoverFile = null;
+    if (elements.coverName) elements.coverName.textContent = 'capa padrão';
+    if (elements.coverPreview) { elements.coverPreview.hidden = true; elements.coverPreview.textContent = ''; }
+    render();
+    renderPlaylists();
+    SMA.toast('playlist guardada ♡');
   }
 
   function addAffirmation() {
@@ -121,15 +365,83 @@
     SMA.toast('afirmação guardada ‧°');
   }
 
-  function init() {
+  async function init() {
     elements = {
       quote: SMA.select('#active-quote'),
       author: SMA.select('#active-quote-author'),
-      grid: SMA.select('#affirmations-grid')
+      grid: SMA.select('#affirmations-grid'),
+      playlists: SMA.select('#affirmation-playlists-list'),
+      playlistName: SMA.select('#affirmation-playlist-name'),
+      selectedCount: SMA.select('#affirmation-selected-count'),
+      minutes: SMA.select('#affirmation-playlist-minutes'),
+      speak: SMA.select('#affirmation-speak-enabled'),
+      voice: SMA.select('#affirmation-voice-select'),
+      volume: SMA.select('#affirmation-volume'),
+      volumeValue: SMA.select('#affirmation-volume-value'),
+      coverInput: SMA.select('#affirmation-playlist-cover'),
+      coverEdit: SMA.select('#affirmation-playlist-cover-edit'),
+      coverName: SMA.select('#affirmation-playlist-cover-name'),
+      coverPreview: SMA.select('#affirmation-playlist-cover-preview'),
+      status: SMA.select('#affirmation-playback-status'),
+      stop: SMA.select('#btn-stop-affirmation-playlist')
     };
     if (!elements.quote || !elements.grid) return;
     quotes = load();
+    playlists = loadPlaylists();
+    for (const playlist of playlists) {
+      if (!playlist.coverMediaId) continue;
+      const record = await SMA.audioStore.get(playlist.coverMediaId);
+      if (record && record.blob) playlist.cover = SMA.audioStore.url(playlist.coverMediaId, record.blob);
+    }
+    if (elements.volume) {
+      affirmationVolume = Math.max(0, Math.min(1, Number(affirmationVolume)));
+      elements.volume.value = String(Math.round(affirmationVolume * 100));
+      if (elements.volumeValue) elements.volumeValue.textContent = Math.round(affirmationVolume * 100) + '%';
+      elements.volume.addEventListener('input', function () {
+        affirmationVolume = Number(elements.volume.value) / 100;
+        if (elements.volumeValue) elements.volumeValue.textContent = elements.volume.value + '%';
+        SMA.writeJSON('sma_affirmation_volume', affirmationVolume);
+      });
+    }
+    SMA.select('#btn-affirmation-playlist-cover')?.addEventListener('click', function () { elements.coverInput?.click(); });
+    elements.coverEdit?.addEventListener('change', async function (event) {
+      const file = event.target.files && event.target.files[0];
+      const playlistId = event.target.dataset.playlistId;
+      event.target.value = '';
+      const playlist = playlists.find(function (item) { return item.id === playlistId; });
+      if (!file || !playlist || !file.type.startsWith('image/')) return;
+      try {
+        const previousId = playlist.coverMediaId;
+        const coverId = await SMA.audioStore.put(file, { kind: 'cover' });
+        const record = await SMA.audioStore.get(coverId);
+        if (!record || !record.blob) throw new Error('falha ao verificar a capa');
+        playlist.coverMediaId = coverId;
+        playlist.cover = SMA.audioStore.url(coverId, record.blob);
+        savePlaylists();
+        if (previousId) await SMA.audioStore.remove(previousId);
+        renderPlaylists();
+        SMA.toast('capa atualizada ♡');
+      } catch (error) {
+        SMA.toast('não consegui atualizar essa capa');
+      }
+    });
+    elements.coverInput?.addEventListener('change', function (event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file || !file.type.startsWith('image/')) return;
+      playlistCoverFile = file;
+      if (elements.coverName) elements.coverName.textContent = file.name;
+      if (elements.coverPreview) {
+        const image = document.createElement('img');
+        image.alt = 'prévia da capa da playlist';
+        image.src = URL.createObjectURL(file);
+        elements.coverPreview.textContent = '';
+        elements.coverPreview.appendChild(image);
+        elements.coverPreview.hidden = false;
+      }
+    });
     render();
+    renderPlaylists();
 
     SMA.select('#btn-next-quote')?.addEventListener('click', function () {
       activeIndex = (activeIndex + 1) % quotes.length;
@@ -153,9 +465,20 @@
     });
 
     SMA.select('#modal-save-affirmation')?.addEventListener('click', addAffirmation);
+    SMA.select('#btn-save-affirmation-playlist')?.addEventListener('click', savePlaylist);
+    elements.stop?.addEventListener('click', function () {
+      stopPlayback('reprodução interrompida');
+    });
 
     if ('speechSynthesis' in window) {
-      window.speechSynthesis.getVoices();
+      getVoices();
+      window.speechSynthesis.addEventListener('voiceschanged', getVoices);
+    } else {
+      if (elements.speak) {
+        elements.speak.checked = false;
+        elements.speak.disabled = true;
+      }
+      if (elements.voice) elements.voice.disabled = true;
     }
   }
 

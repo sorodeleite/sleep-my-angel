@@ -233,6 +233,46 @@
               </div>
             </div>
 
+            <section class="affirmation-playlist-panel" aria-labelledby="affirmation-playlist-title">
+              <div class="affirmation-playlist-heading">
+                <div>
+                  <h4 id="affirmation-playlist-title">minhas playlists</h4>
+                  <p>selecione afirmações acima e monte uma sequência para ouvir em loop</p>
+                </div>
+              </div>
+              <div class="affirmation-playlist-builder">
+                <label class="affirmation-playlist-name">nome da playlist
+                  <input id="affirmation-playlist-name" class="form-input" type="text" maxlength="50" placeholder="ex.: minha vida ideal">
+                </label>
+                <div class="affirmation-playlist-builder-actions">
+                  <span id="affirmation-selected-count" aria-live="polite">0 afirmações selecionadas</span>
+                  <button class="btn-secondary" id="btn-save-affirmation-playlist" type="button">salvar playlist</button>
+                </div>
+              </div>
+              <div class="affirmation-player-settings">
+                <label>repetir por
+                  <span class="affirmation-duration-input"><input id="affirmation-playlist-minutes" type="number" min="1" max="180" value="10" inputmode="numeric"><span>minutos</span></span>
+                </label>
+                <label class="affirmation-voice-toggle"><input id="affirmation-speak-enabled" type="checkbox" checked> dizer em voz alta</label>
+                <label class="affirmation-voice-select">voz
+                  <select id="affirmation-voice-select" class="form-input" aria-label="voz das afirmações"></select>
+                </label>
+                <label class="affirmation-volume-control">volume das afirmações
+                  <span class="affirmation-volume-row"><input id="affirmation-volume" type="range" min="0" max="100" step="1" value="100"><output id="affirmation-volume-value">100%</output></span>
+                </label>
+                <label class="affirmation-cover-picker">capa da playlist
+                  <input id="affirmation-playlist-cover" type="file" accept="image/*" hidden>
+                  <button id="btn-affirmation-playlist-cover" class="btn-secondary" type="button">escolher imagem</button>
+                  <span id="affirmation-playlist-cover-name">capa padrão</span>
+                </label>
+              </div>
+              <div id="affirmation-playlist-cover-preview" class="affirmation-playlist-cover-preview" hidden></div>
+              <input id="affirmation-playlist-cover-edit" type="file" accept="image/*" hidden>
+              <div id="affirmation-playlists-list" class="affirmation-playlists-list"></div>
+              <div id="affirmation-playback-status" class="affirmation-playback-status" aria-live="polite">escolha uma playlist para começar</div>
+              <button class="timer-ctrl-btn affirmation-stop-btn" id="btn-stop-affirmation-playlist" type="button" hidden>parar reprodução</button>
+            </section>
+
             <div class="affirmations-grid" id="affirmations-grid"></div>
           </div>
         </section>
@@ -416,6 +456,15 @@
             <button type="button" class="color-option" data-color="#eae7f8" style="background:#eae7f8;" aria-label="lilás"></button>
             <button type="button" class="color-option" data-color="#fdede2" style="background:#fdede2;" aria-label="pêssego"></button>
             <button type="button" class="color-option" data-color="#e3edf8" style="background:#e3edf8;" aria-label="azul"></button>
+          </div>
+        </div>
+        <input id="playlist-cover-edit-input" type="file" accept="image/*" hidden>
+        <div class="form-group playlist-cover-picker">
+          <label for="playlist-cover-input">Capa da playlist</label>
+          <input id="playlist-cover-input" type="file" accept="image/*" hidden>
+          <div class="playlist-cover-picker-row">
+            <button id="btn-playlist-cover" class="btn-secondary" type="button">escolher imagem</button>
+            <div id="playlist-cover-preview" class="playlist-cover-preview" aria-live="polite"></div>
           </div>
         </div>
         <div class="form-group">

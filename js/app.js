@@ -394,7 +394,7 @@
         panel = document.createElement('div');
         panel.id = 'expanded-player';
         panel.className = 'expanded-player';
-        panel.innerHTML = '<button class="expanded-close" type="button" aria-label="fechar">×</button><div class="expanded-art-wrap"><img class="expanded-art" alt="capa do áudio"></div><div class="expanded-info"><h2></h2><p></p></div><div class="expanded-progress"><span class="expanded-current">0:00</span><div class="expanded-track"><i></i></div><span class="expanded-total">0:00</span></div><div class="expanded-volume"><div class="expanded-volume-head"><span>volume</span><output class="expanded-volume-value">80%</output></div><input class="expanded-volume-slider" type="range" min="0" max="2" step="0.01" value="0.8" aria-label="volume do áudio"></div><div class="expanded-controls"><button data-player="prev" aria-label="anterior">◀◀</button><button data-player="toggle" class="expanded-toggle" aria-label="pausar">Ⅱ</button><button data-player="next" aria-label="próximo">▶▶</button></div></div>';
+        panel.innerHTML = '<button class="expanded-close" type="button" aria-label="fechar">×</button><div class="expanded-art-wrap"><img class="expanded-art" alt="capa do áudio"></div><div class="expanded-info"><h2></h2><p></p></div><div class="expanded-progress"><span class="expanded-current">0:00</span><div class="expanded-track"><i></i></div><span class="expanded-total">0:00</span></div><div class="expanded-volume"><div class="expanded-volume-head"><span>volume do áudio</span><output class="expanded-volume-value">80%</output></div><input class="expanded-volume-slider" type="range" min="0" max="2" step="0.01" value="0.8" aria-label="volume do áudio"></div><div class="expanded-controls"><button data-player="prev" aria-label="anterior">◀◀</button><button data-player="toggle" class="expanded-toggle" aria-label="pausar">Ⅱ</button><button data-player="next" aria-label="próximo">▶▶</button></div><section class="expanded-queue"><div class="expanded-queue-head"><strong>fila de meditações</strong><button type="button" data-player="clear-queue">limpar fila</button></div><div class="expanded-queue-list" aria-live="polite"></div></section></div>';
         document.body.appendChild(panel);
         panel.querySelector('.expanded-close').addEventListener('click', () => panel.classList.remove('open'));
         const expandedVolume = panel.querySelector('.expanded-volume-slider');
@@ -409,6 +409,8 @@
           if (action === 'prev') player.prev();
           if (action === 'next') player.next();
           if (action === 'toggle') player.toggle();
+          if (action === 'clear-queue') player.clearUpcoming();
+          if (action === 'remove-queue') player.removeFromQueue(Number(event.target.closest('[data-queue-index]')?.dataset.queueIndex));
         });
       }
       panel.querySelector('.expanded-art').src = track.cover || '';
@@ -463,8 +465,53 @@
       totalLabel.textContent = SMA.formatTime(duration);
     }
 
+    function renderExpandedQueue(detail) {
+      const panel = document.querySelector('.expanded-queue-list');
+      if (!panel) return;
+      panel.textContent = '';
+      const queue = detail && Array.isArray(detail.queue) ? detail.queue : player.queue;
+      const currentIndex = detail && Number.isInteger(detail.index) ? detail.index : player.index;
+      const upcoming = queue.slice(currentIndex + 1);
+      if (!upcoming.length) {
+        const empty = document.createElement('p');
+        empty.className = 'expanded-queue-empty';
+        empty.textContent = 'nenhuma meditação na fila · adicione pelas capas na biblioteca';
+        panel.appendChild(empty);
+        return;
+      }
+      upcoming.forEach(function (track, offset) {
+        const queueIndex = currentIndex + 1 + offset;
+        const row = document.createElement('div');
+        row.className = 'expanded-queue-item';
+        const title = document.createElement('span');
+        title.textContent = track.title;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.dataset.player = 'remove-queue';
+        remove.dataset.queueIndex = String(queueIndex);
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', 'remover ' + track.title + ' da fila');
+        row.appendChild(title);
+        row.appendChild(remove);
+        panel.appendChild(row);
+      });
+    }
+
     document.addEventListener('player:track', function (event) {
       handleTrack(event.detail);
+      renderExpandedQueue();
+    });
+    document.addEventListener('player:queue', function (event) {
+      renderExpandedQueue(event.detail);
+    });
+    document.addEventListener('player:queue-ended', function () {
+      bottomPlayer?.classList.add('is-empty');
+      if (nowTitle) nowTitle.textContent = '';
+      if (nowArtist) nowArtist.textContent = '';
+      if (nowCover) nowCover.src = 'assets/readme-photos/tumblr_db6ab36987b578f88c6ed96f4578a05c_fcb8ffe3_400.png';
+      const panel = document.getElementById('expanded-player');
+      if (panel) panel.classList.remove('has-track');
+      resetProgress();
     });
     document.addEventListener('player:state', function (event) {
       const playing = Boolean(event.detail.playing);
@@ -602,7 +649,7 @@
     const timer = new SMA.SleepTimer(player);
     timer.init();
 
-    SMA.Affirmations.init();
+    await SMA.Affirmations.init();
     SMA.Recipes.init();
     bindPlayer(player, library);
     initKeyboard(player);

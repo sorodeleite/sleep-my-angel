@@ -93,6 +93,7 @@ jobs:
           node --check pinterest-main.js
 
       - name: Configure private Android signing key
+        if: github.event_name != 'pull_request'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -173,23 +174,28 @@ jobs:
           test -s www/assets/audio-manifest.json
 
       - name: Sync Capacitor
+        if: github.event_name != 'pull_request'
         run: npx cap sync android
 
       - name: Build signed APK
+        if: github.event_name != 'pull_request'
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
       - name: Copy APK
+        if: github.event_name != 'pull_request'
         run: cp android/app/build/outputs/apk/release/app-release.apk sleep-my-angel.apk
 
       - name: Verify signature
+        if: github.event_name != 'pull_request'
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs sleep-my-angel.apk
 
       - name: Upload APK artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: sleep-my-angel-apk
@@ -204,14 +210,19 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: sleep my angel v${{ steps.version.outputs.version }} · beta
           body: |
-            sleep my angel · beta 8
+            sleep my angel · beta 10
 
             **novidades desta versão**
 
-            - aviso discreto de nova atualização ao abrir o aplicativo
-            - verificação automática em toda abertura do app
-            - o aviso aparece sempre que houver uma versão nova, mesmo que já tenha sido mostrado antes
-            - a verificação manual continua disponível na área de atualizações, sem disparar o aviso de abertura
+            - playlists personalizadas de afirmações: selecione, organize e salve suas sequências
+            - repetição automática da playlist pelo tempo escolhido, de 1 a 180 minutos
+            - leitura em voz alta com as vozes disponíveis em português no aparelho
+            - escolha de voz quando o Android disponibilizar mais de uma opção
+            - controles para iniciar e interromper a sessão, com tempo restante
+
+            **também nesta versão**
+            - emojis no estilo iPhone dentro dos scripts estilo Milanote
+            - botão para ampliar a tela dos scripts e esconder o cabeçalho do app
 
             continue fazendo backups regulares antes de testar versões beta.
           files: sleep-my-angel.apk

@@ -41,6 +41,7 @@
   let state = {
     activePageId: null,
     sidebarOpen: true,
+    focusMode: false,
     query: '',
     pages: []
   };
@@ -758,6 +759,7 @@
     const page = activePage();
     if (!page) return;
     const mode = page.mode || 'misto';
+    document.body.classList.toggle('scripts-focus-mode', Boolean(state.focusMode));
 
     root.innerHTML = ''
       + '<div class="scripts-shell' + (state.sidebarOpen ? '' : ' is-side-closed') + '">'
@@ -768,10 +770,13 @@
       + '        <button type="button" class="scripts-pill-btn" data-sc-act="toggle-side" title="mostrar/esconder páginas">☰ páginas</button>'
       + '        <span class="scripts-breadcrumb">' + esc(page.icon || '🦢') + ' ' + esc(page.title || 'script') + '</span>'
       + '      </div>'
-      + '      <div class="scripts-mode-group" role="tablist" aria-label="modo de visualização">'
-      + '        <button type="button" class="scripts-mode-btn' + (mode === 'misto' ? ' is-active' : '') + '" data-sc-mode="misto">misto</button>'
-      + '        <button type="button" class="scripts-mode-btn' + (mode === 'quadro' ? ' is-active' : '') + '" data-sc-mode="quadro">quadro</button>'
-      + '        <button type="button" class="scripts-mode-btn' + (mode === 'pagina' ? ' is-active' : '') + '" data-sc-mode="pagina">página</button>'
+      + '      <div class="scripts-topbar-actions">'
+      + '        <div class="scripts-mode-group" role="tablist" aria-label="modo de visualização">'
+      + '          <button type="button" class="scripts-mode-btn' + (mode === 'misto' ? ' is-active' : '') + '" data-sc-mode="misto">misto</button>'
+      + '          <button type="button" class="scripts-mode-btn' + (mode === 'quadro' ? ' is-active' : '') + '" data-sc-mode="quadro">quadro</button>'
+      + '          <button type="button" class="scripts-mode-btn' + (mode === 'pagina' ? ' is-active' : '') + '" data-sc-mode="pagina">página</button>'
+      + '        </div>'
+      + '        <button type="button" class="scripts-pill-btn scripts-focus-btn" data-sc-act="toggle-focus" aria-pressed="' + (state.focusMode ? 'true' : 'false') + '" title="esconder o cabeçalho e ampliar o script">' + (state.focusMode ? '↙ sair da tela ampliada' : '⛶ aumentar tela') + '</button>'
       + '      </div>'
       + '    </div>'
       + '    <div class="scripts-page-scroll">'
@@ -990,6 +995,12 @@
         saveNow();
         const shell = root.querySelector('.scripts-shell');
         if (shell) shell.classList.toggle('is-side-closed', !state.sidebarOpen);
+      } else if (act === 'toggle-focus') {
+        state.focusMode = !state.focusMode;
+        document.body.classList.toggle('scripts-focus-mode', state.focusMode);
+        actEl.setAttribute('aria-pressed', state.focusMode ? 'true' : 'false');
+        actEl.textContent = state.focusMode ? '↙ sair da tela ampliada' : '⛶ aumentar tela';
+        actEl.title = state.focusMode ? 'voltar à visualização normal' : 'esconder o cabeçalho e ampliar o script';
       } else if (act === 'cycle-icon' && page) {
         const idx = PAGE_ICONS.indexOf(page.icon || '🦢');
         page.icon = PAGE_ICONS[(idx + 1) % PAGE_ICONS.length];
