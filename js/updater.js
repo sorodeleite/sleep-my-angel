@@ -1,6 +1,6 @@
 (function () {
   const SMA = window.SMA;
-  const APP_VERSION = '1.15.0-beta.1';
+  const APP_VERSION = '1.15.0-beta.2';
   const CHECK_KEY = 'sma_last_update_check';
   const REPO_RELEASES = 'https://github.com/sorodeleite/sleep-my-angel/releases';
   const CHECK_INTERVAL = 12 * 60 * 60 * 1000;
@@ -13,6 +13,7 @@
     latest: '',
     hasUpdate: false,
     apkUrl: '',
+    apkSha256: '',
     releaseUrl: REPO_RELEASES,
     notes: '',
     isPrerelease: true,
@@ -100,7 +101,7 @@
   function paintActions() {
     const hasUpdate = Boolean(state.hasUpdate);
     const downloaded = Boolean(state.downloaded && state.downloadedVersion && state.downloadedVersion === state.latest);
-    const canDownload = hasUpdate && state.apkUrl && !downloaded;
+    const canDownload = hasUpdate && state.apkUrl && state.apkSha256 && !downloaded;
     show(el('update-download'), canDownload && !state.checking && !state.downloading);
     show(el('update-install'), downloaded && !state.checking && !state.downloading);
     show(el('update-open-releases'), !state.checking && !state.downloading && (hasUpdate || state.error));
@@ -168,6 +169,7 @@
       state.latest = result.latestVersion || '';
       state.hasUpdate = Boolean(result.hasUpdate);
       state.apkUrl = result.apkUrl || '';
+      state.apkSha256 = result.apkSha256 || '';
       state.releaseUrl = result.releaseUrl || REPO_RELEASES;
       state.notes = result.notes || '';
       state.isPrerelease = Boolean(result.isPrerelease);
@@ -207,7 +209,7 @@
     paintActions();
     setStatus('baixando a atualização…');
     try {
-      await native.download({ url: state.apkUrl, version: state.latest });
+      await native.download({ url: state.apkUrl, version: state.latest, sha256: state.apkSha256 });
       state.downloaded = true;
       state.downloadedVersion = state.latest;
       state.progress = 100;
