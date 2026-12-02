@@ -69,8 +69,8 @@
 
     function safeUrl(raw, image) {
       const value = String(raw || '').trim();
-      if (!value || /^\\s*javascript:/i.test(value) || /^\\s*vbscript:/i.test(value)) return '';
-      if (image && /^data:image\\/(?:png|jpeg|gif|webp);base64,/i.test(value)) return value;
+      if (!value || /^\s*javascript:/i.test(value) || /^\s*vbscript:/i.test(value)) return '';
+      if (image && /^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(value)) return value;
       try {
         const url = new URL(value, document.baseURI);
         if (url.protocol === 'https:' || url.protocol === 'http:' || (!image && url.protocol === 'mailto:')) return url.href;
