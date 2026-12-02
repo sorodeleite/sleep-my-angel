@@ -696,12 +696,13 @@
       <div class="modal-box">
         <h3 class="modal-title">Editar Áudio</h3>
         <div class="track-edit-cover">
-          <img id="track-cover-preview" src="assets/images/default_meditacao.jpg" alt="capa do áudio">
+          <div id="track-cover-preview" class="track-cover-preview"><img src="assets/images/default_meditacao.jpg" alt="capa do áudio"></div>
           <div>
-            <button class="btn-secondary" id="btn-track-cover" type="button">✎ trocar capa</button>
-            <p class="track-edit-hint">dá pra usar uma foto sua, um adesivo ou a capa padrão da categoria.</p>
+            <div class="track-cover-actions"><button class="btn-secondary" id="btn-track-cover" type="button">✎ foto, adesivo ou GIF</button><button class="btn-secondary" id="btn-track-video-cover" type="button">▣ usar vídeo</button></div>
+            <p class="track-edit-hint">use uma imagem, adesivo, GIF animado ou vídeo curtinho. a mídia fica salva no seu aparelho.</p>
           </div>
-          <input type="file" id="track-cover-input" accept="image/*" hidden>
+          <input type="file" id="track-cover-input" accept="image/*,.gif" hidden>
+          <input type="file" id="track-video-cover-input" accept="video/mp4,video/webm,video/quicktime" hidden>
         </div>
         <div class="form-group">
           <label for="track-title-input">Nome do Áudio</label>
