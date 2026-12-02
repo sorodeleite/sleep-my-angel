@@ -121,7 +121,6 @@
       }
       localStorage.setItem('sma_lp_migrated', '1');
     } catch (error) {
-      /* se não couber, seguimos com o que já tem */
     }
   }
 
@@ -200,7 +199,7 @@
         state.notes[date] = current ? current + '\n' + text : text;
       });
       saveObject(NOTE_KEY, state.notes);
-      try { localStorage.setItem(TASKS_MIGRATED_KEY, '1'); } catch (error) { /* sem espaço */ }
+      try { localStorage.setItem(TASKS_MIGRATED_KEY, '1'); } catch (error) {  }
     }
 
     if (Events && !localStorage.getItem(EVENTS_MIGRATED_KEY)) {
@@ -218,7 +217,7 @@
         });
         Events.guardar(localStorage, list);
       }
-      try { localStorage.setItem(EVENTS_MIGRATED_KEY, '1'); } catch (error) { /* sem espaço */ }
+      try { localStorage.setItem(EVENTS_MIGRATED_KEY, '1'); } catch (error) {  }
     }
   }
 
@@ -979,7 +978,7 @@
   function setZoom(value) {
     state.zoom = clamp(Math.round(value * 100) / 100, 0.75, 1.25);
     applyZoom();
-    try { localStorage.setItem(ZOOM_KEY, String(state.zoom)); } catch (error) { /* sem espaço */ }
+    try { localStorage.setItem(ZOOM_KEY, String(state.zoom)); } catch (error) {  }
     positionBars();
   }
 
@@ -1109,7 +1108,6 @@
     });
   }
 
-  /* ── adesivos ───────────────────────────────────────────── */
 
   function normalizeSticker(raw, index) {
     if (!raw || typeof raw !== 'object') return null;
