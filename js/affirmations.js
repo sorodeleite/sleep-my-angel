@@ -58,7 +58,8 @@
       return {
         id: String(playlist.id || ('playlist-' + index)),
         name: String(playlist.name || 'minha playlist').trim().slice(0, 50),
-        cover: String(playlist.cover || ''),
+        cover: '',
+        coverMediaId: String(playlist.coverMediaId || ''),
         items: Array.isArray(playlist.items) ? playlist.items.map(normalize).filter(function (item) {
           return item.quote.length > 0;
         }) : []
@@ -330,15 +331,24 @@
     const name = String(nameInput && nameInput.value || '').trim() || 'minhas afirmações';
     const items = selectedQuotes.map(function (index) { return quotes[index]; }).filter(Boolean);
     if (!items.length) return;
+    let coverMediaId = '';
     let cover = '';
     if (playlistCoverFile) {
-      try { cover = await readCover(playlistCoverFile); }
-      catch (error) { SMA.toast('não consegui carregar essa capa'); return; }
+      try {
+        coverMediaId = await SMA.audioStore.put(playlistCoverFile, { kind: 'cover' });
+        const record = await SMA.audioStore.get(coverMediaId);
+        if (!record || !record.blob) throw new Error('falha ao verificar a capa');
+        cover = SMA.audioStore.url(coverMediaId, record.blob);
+      } catch (error) {
+        SMA.toast('não consegui guardar essa capa');
+        return;
+      }
     }
     playlists.push({
       id: 'affirmation-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       name: name.slice(0, 50),
       cover: cover,
+      coverMediaId: coverMediaId,
       items: items.map(normalize)
     });
     savePlaylists();
@@ -374,7 +384,7 @@
     SMA.toast('afirmação guardada ‧°');
   }
 
-  function init() {
+  async function init() {
     elements = {
       quote: SMA.select('#active-quote'),
       author: SMA.select('#active-quote-author'),
@@ -397,6 +407,11 @@
     if (!elements.quote || !elements.grid) return;
     quotes = load();
     playlists = loadPlaylists();
+    for (const playlist of playlists) {
+      if (!playlist.coverMediaId) continue;
+      const record = await SMA.audioStore.get(playlist.coverMediaId);
+      if (record && record.blob) playlist.cover = SMA.audioStore.url(playlist.coverMediaId, record.blob);
+    }
     if (elements.volume) {
       affirmationVolume = Math.max(0, Math.min(1, Number(affirmationVolume)));
       elements.volume.value = String(Math.round(affirmationVolume * 100));
@@ -415,8 +430,14 @@
       const playlist = playlists.find(function (item) { return item.id === playlistId; });
       if (!file || !playlist || !file.type.startsWith('image/')) return;
       try {
-        playlist.cover = await readCover(file);
+        const previousId = playlist.coverMediaId;
+        const coverId = await SMA.audioStore.put(file, { kind: 'cover' });
+        const record = await SMA.audioStore.get(coverId);
+        if (!record || !record.blob) throw new Error('falha ao verificar a capa');
+        playlist.coverMediaId = coverId;
+        playlist.cover = SMA.audioStore.url(coverId, record.blob);
         savePlaylists();
+        if (previousId) await SMA.audioStore.remove(previousId);
         renderPlaylists();
         SMA.toast('capa atualizada ♡');
       } catch (error) {
