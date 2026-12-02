@@ -267,6 +267,9 @@
 
   async function prepareBackup(file) {
     if (!window.JSZip || !file) throw new Error('Escolha um arquivo de backup .zip.');
+    if (file.size > 1024 * 1024 * 1024) throw new Error('O backup excede o limite de 1 GB.');
+    const metadataZip = await JSZip.loadAsync(file, { checkCRC32: false, createFolders: false });
+    validateArchive(metadataZip, file);
     const zip = await JSZip.loadAsync(file, { checkCRC32: true, createFolders: false });
     validateArchive(zip, file);
     const manifestFile = zip.file('backup.json');
