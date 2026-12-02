@@ -15,6 +15,7 @@
       this.minutes = 30;
       this.remaining = 30 * 60;
       this.interval = null;
+      this.endAt = null;
       this.running = false;
       this.done = false;
       this.rain = new SMA.Rain();
@@ -85,6 +86,9 @@
         this.setRainVolume(this.rainVolume + 0.05);
       });
       this.button?.addEventListener('click', () => this.toggle());
+      document.addEventListener('visibilitychange', () => {
+        if (this.running) this.tick();
+      });
       this.paintRainLabel();
       this.paintRainVolume();
       this.render('idle');
@@ -150,6 +154,7 @@
       if (this.remaining <= 0) return;
       this.done = false;
       this.running = true;
+      this.endAt = Date.now() + this.remaining * 1000;
       this.applyFade();
       this.startRain();
       this.render('running');
@@ -176,7 +181,9 @@
     pause() {
       clearInterval(this.interval);
       this.interval = null;
+      this.updateRemaining();
       this.running = false;
+      this.endAt = null;
       this.fade = 1;
       this.player.setFade(1);
       this.rain.stop(1.2);
@@ -188,6 +195,7 @@
       clearInterval(this.interval);
       this.interval = null;
       this.running = false;
+      this.endAt = null;
       this.done = false;
       this.remaining = this.minutes * 60;
       this.fade = 1;
@@ -197,8 +205,14 @@
       this.render('idle');
     }
 
+    updateRemaining() {
+      if (!this.running || !Number.isFinite(this.endAt)) return;
+      this.remaining = Math.max(0, Math.ceil((this.endAt - Date.now()) / 1000));
+    }
+
     tick() {
-      this.remaining -= 1;
+      if (!this.running) return;
+      this.updateRemaining();
       this.applyFade();
       if (this.remaining <= 0) {
         this.finish();
@@ -218,6 +232,7 @@
       clearInterval(this.interval);
       this.interval = null;
       this.running = false;
+      this.endAt = null;
       this.done = true;
       this.remaining = 0;
       this.fade = 1;
