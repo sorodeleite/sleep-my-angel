@@ -31,6 +31,8 @@
   let selectedQuotes = [];
   let playback = null;
   let availableVoices = [];
+  let playlistCoverFile = null;
+  let affirmationVolume = SMA.readJSON('sma_affirmation_volume', 1);
 
   function normalize(item) {
     return {
@@ -56,6 +58,7 @@
       return {
         id: String(playlist.id || ('playlist-' + index)),
         name: String(playlist.name || 'minha playlist').trim().slice(0, 50),
+        cover: String(playlist.cover || ''),
         items: Array.isArray(playlist.items) ? playlist.items.map(normalize).filter(function (item) {
           return item.quote.length > 0;
         }) : []
@@ -104,6 +107,7 @@
     utterance.lang = 'pt-BR';
     utterance.rate = 0.84;
     utterance.pitch = 0.95;
+    utterance.volume = Math.max(0, Math.min(1, affirmationVolume));
     utterance.voice = selectedVoice() || availableVoices.find(function (voice) {
       return voice.lang && voice.lang.toLowerCase().startsWith('pt');
     }) || null;
@@ -191,10 +195,15 @@
       row.className = 'affirmation-playlist-row';
       const meta = document.createElement('div');
       meta.className = 'affirmation-playlist-meta';
+      const cover = document.createElement('img');
+      cover.className = 'affirmation-playlist-cover';
+      cover.alt = '';
+      cover.src = playlist.cover || 'assets/images/default_meditacao.jpg';
       const name = document.createElement('strong');
       name.textContent = playlist.name;
       const count = document.createElement('span');
       count.textContent = playlist.items.length + (playlist.items.length === 1 ? ' afirmação' : ' afirmações');
+      meta.appendChild(cover);
       meta.appendChild(name);
       meta.appendChild(count);
       const actions = document.createElement('div');
@@ -281,7 +290,16 @@
     }
   }
 
-  function savePlaylist() {
+  function readCover(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || '')); };
+      reader.onerror = function () { reject(new Error('não foi possível ler a capa')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function savePlaylist() {
     if (!selectedQuotes.length) {
       SMA.toast('selecione pelo menos uma afirmação');
       return;
@@ -290,14 +308,23 @@
     const name = String(nameInput && nameInput.value || '').trim() || 'minhas afirmações';
     const items = selectedQuotes.map(function (index) { return quotes[index]; }).filter(Boolean);
     if (!items.length) return;
+    let cover = '';
+    if (playlistCoverFile) {
+      try { cover = await readCover(playlistCoverFile); }
+      catch (error) { SMA.toast('não consegui carregar essa capa'); return; }
+    }
     playlists.push({
       id: 'affirmation-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       name: name.slice(0, 50),
+      cover: cover,
       items: items.map(normalize)
     });
     savePlaylists();
     selectedQuotes = [];
     if (nameInput) nameInput.value = '';
+    playlistCoverFile = null;
+    if (elements.coverName) elements.coverName.textContent = 'capa padrão';
+    if (elements.coverPreview) { elements.coverPreview.hidden = true; elements.coverPreview.textContent = ''; }
     render();
     renderPlaylists();
     SMA.toast('playlist guardada ♡');
@@ -336,12 +363,43 @@
       minutes: SMA.select('#affirmation-playlist-minutes'),
       speak: SMA.select('#affirmation-speak-enabled'),
       voice: SMA.select('#affirmation-voice-select'),
+      volume: SMA.select('#affirmation-volume'),
+      volumeValue: SMA.select('#affirmation-volume-value'),
+      coverInput: SMA.select('#affirmation-playlist-cover'),
+      coverName: SMA.select('#affirmation-playlist-cover-name'),
+      coverPreview: SMA.select('#affirmation-playlist-cover-preview'),
       status: SMA.select('#affirmation-playback-status'),
       stop: SMA.select('#btn-stop-affirmation-playlist')
     };
     if (!elements.quote || !elements.grid) return;
     quotes = load();
     playlists = loadPlaylists();
+    if (elements.volume) {
+      affirmationVolume = Math.max(0, Math.min(1, Number(affirmationVolume)));
+      elements.volume.value = String(Math.round(affirmationVolume * 100));
+      if (elements.volumeValue) elements.volumeValue.textContent = Math.round(affirmationVolume * 100) + '%';
+      elements.volume.addEventListener('input', function () {
+        affirmationVolume = Number(elements.volume.value) / 100;
+        if (elements.volumeValue) elements.volumeValue.textContent = elements.volume.value + '%';
+        SMA.writeJSON('sma_affirmation_volume', affirmationVolume);
+      });
+    }
+    SMA.select('#btn-affirmation-playlist-cover')?.addEventListener('click', function () { elements.coverInput?.click(); });
+    elements.coverInput?.addEventListener('change', function (event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file || !file.type.startsWith('image/')) return;
+      playlistCoverFile = file;
+      if (elements.coverName) elements.coverName.textContent = file.name;
+      if (elements.coverPreview) {
+        const image = document.createElement('img');
+        image.alt = 'prévia da capa da playlist';
+        image.src = URL.createObjectURL(file);
+        elements.coverPreview.textContent = '';
+        elements.coverPreview.appendChild(image);
+        elements.coverPreview.hidden = false;
+      }
+    });
     render();
     renderPlaylists();
 
