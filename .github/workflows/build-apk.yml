@@ -204,15 +204,19 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: sleep my angel v${{ steps.version.outputs.version }} · beta
           body: |
-            sleep my angel · beta 9
+            sleep my angel · beta 10
 
             **novidades desta versão**
 
-            - a aparência dos emojis iPhone agora usa a mesma fonte Apple Emoji do Little Pause também na página de scripts estilo Milanote
-            - emojis digitados, colados e já salvos seguem a aparência selecionada no coração
-            - novo botão **aumentar tela** na página de scripts
-            - a visualização ampliada esconde o cabeçalho do app, Mood, Sleep Goal, abas e player para dar mais espaço ao script
-            - botão para voltar à visualização normal
+            - playlists personalizadas de afirmações: selecione, organize e salve suas sequências
+            - repetição automática da playlist pelo tempo escolhido, de 1 a 180 minutos
+            - leitura em voz alta com as vozes disponíveis em português no aparelho
+            - escolha de voz quando o Android disponibilizar mais de uma opção
+            - controles para iniciar e interromper a sessão, com tempo restante
+
+            **também nesta versão**
+            - emojis no estilo iPhone dentro dos scripts estilo Milanote
+            - botão para ampliar a tela dos scripts e esconder o cabeçalho do app
 
             continue fazendo backups regulares antes de testar versões beta.
           files: sleep-my-angel.apk
