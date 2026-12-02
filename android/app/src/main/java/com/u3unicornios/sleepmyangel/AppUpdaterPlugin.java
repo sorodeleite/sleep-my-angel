@@ -37,7 +37,7 @@ import java.util.concurrent.Executors;
 
 @CapacitorPlugin(name = "AppUpdater")
 public class AppUpdaterPlugin extends Plugin {
-    private static final String RELEASES_API = "https://api.github.com/repos/sorodeleite/sleep-my-angel/releases?per_page=20";
+    private static final String RELEASES_API = "https://api.github.com/repos/sorodeleite/sleep-my-angel/releases/latest";
     private static final String UPDATE_DIR = "updates";
     private static final String APK_NAME = "sleep-my-angel.apk";
     private static final String VERSION_NAME = "downloaded-version.txt";
@@ -308,40 +308,40 @@ public class AppUpdaterPlugin extends Plugin {
                     }
                     body = buffer.toString("UTF-8");
                 }
-                JSONArray releases = new JSONArray(body);
-                JSONObject release = null;
+                JSONObject release = new JSONObject(body);
+                if (release.optBoolean("draft", false)) {
+                    call.reject("a versão mais recente ainda é um rascunho");
+                    return;
+                }
+                String tagCandidate = release.optString("tag_name", "").trim();
+                String candidateVersion = tagCandidate.replaceFirst("^[vV]", "");
+                if (candidateVersion.isEmpty()) {
+                    call.reject("a release mais recente não possui uma versão válida");
+                    return;
+                }
+                JSONArray assets = release.optJSONArray("assets");
+                if (assets == null) {
+                    call.reject("a release mais recente ainda não possui arquivos");
+                    return;
+                }
                 String apkUrl = "";
                 String apkDigest = "";
-                String selectedVersion = "";
-                for (int releaseIndex = 0; releaseIndex < releases.length(); releaseIndex += 1) {
-                    JSONObject candidate = releases.getJSONObject(releaseIndex);
-                    if (candidate.optBoolean("draft", false)) continue;
-                    String candidateTag = candidate.optString("tag_name", "").trim();
-                    String candidateVersion = candidateTag.replaceFirst("^[vV]", "");
-                    if (candidateVersion.isEmpty()) continue;
-                    JSONArray assets = candidate.optJSONArray("assets");
-                    if (assets == null) continue;
-                    for (int assetIndex = 0; assetIndex < assets.length(); assetIndex += 1) {
-                        JSONObject asset = assets.getJSONObject(assetIndex);
-                        String name = asset.optString("name", "");
-                        String candidateUrl = asset.optString("browser_download_url", "");
-                        String candidateDigest = asset.optString("digest", "");
-                        if (!name.equalsIgnoreCase("sleep-my-angel.apk") ||
-                                !candidateDigest.matches("(?i)^sha256:[a-f0-9]{64}$")) continue;
-                        try {
-                            validateReleaseAssetUrl(candidateUrl);
-                            if (release == null || compareVersions(candidateVersion, selectedVersion) > 0) {
-                                release = candidate;
-                                selectedVersion = candidateVersion;
-                                apkUrl = candidateUrl;
-                                apkDigest = candidateDigest.substring("sha256:".length());
-                            }
-                        } catch (Exception ignored) {
-                        }
+                for (int assetIndex = 0; assetIndex < assets.length(); assetIndex += 1) {
+                    JSONObject asset = assets.getJSONObject(assetIndex);
+                    if (!asset.optString("name", "").equalsIgnoreCase("sleep-my-angel.apk")) continue;
+                    String candidateUrl = asset.optString("browser_download_url", "");
+                    String candidateDigest = asset.optString("digest", "");
+                    if (!candidateDigest.matches("(?i)^sha256:[a-f0-9]{64}$")) continue;
+                    try {
+                        validateReleaseAssetUrl(candidateUrl);
+                        apkUrl = candidateUrl;
+                        apkDigest = candidateDigest.substring("sha256:".length());
+                        break;
+                    } catch (Exception ignored) {
                     }
                 }
-                if (release == null) {
-                    call.reject("não encontrei uma release oficial com APK e hash SHA-256 válido");
+                if (apkUrl.isEmpty()) {
+                    call.reject("a release mais recente ainda não possui APK com hash SHA-256 válido");
                     return;
                 }
                 String tag = release.optString("tag_name", "").trim();
