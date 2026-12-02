@@ -16,5 +16,4 @@ contextBridge.exposeInMainWorld('api', {
   pinterestStatus: () => ipcRenderer.invoke('pinterest-status'),
   pinterestDisconnect: () => ipcRenderer.invoke('pinterest-disconnect'),
   pinterestBoards: () => ipcRenderer.invoke('pinterest-boards'),
-  pinterestDebug: () => ipcRenderer.invoke('pinterest-debug')
 });
