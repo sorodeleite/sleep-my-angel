@@ -243,3 +243,5 @@ preload.js         ponte segura do Electron
   <br /><br />
   <sub>feito com carinho pra noites tranquilas ‧°✧</sub>
 </div>
+
+**o Sleep My Angel ainda está em versão beta.** Algumas funções podem apresentar falhas ou mudar nas próximas atualizações. Faça backups regularmente para manter seus dados seguros.
