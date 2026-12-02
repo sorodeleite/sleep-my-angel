@@ -84,7 +84,6 @@ jobs:
           import java.security.Key;
           import java.security.KeyStore;
           import java.security.PrivateKey;
-          import java.util.Arrays;
 
           public class VerifySigningKey {
               public static void main(String[] args) throws Exception {
@@ -115,10 +114,6 @@ jobs:
                   } catch (Exception e) {
                       System.err.println("ERRO: ANDROID_KEY_PASSWORD não abre a chave privada deste alias.");
                       System.exit(14);
-                  } finally {
-                      Arrays.fill(storePassword, '\\0');
-                      Arrays.fill(keyPassword, '\\0');
-                  }
                   System.out.println("OK: senha da chave privada. Assinatura pronta.");
               }
           }
