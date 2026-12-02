@@ -1,13 +1,3 @@
-/*
- * pdf-text.js — tira texto de um pdf usando o pdf.js e remonta parágrafos.
- *
- * o modo texto do leitor usa isso: em vez de mostrar a página como imagem, o texto
- * vira parágrafo de verdade — aí a letra muda de tamanho, o modo escuro pega e dá
- * pra marcar trechos.
- *
- * funciona no navegador (window.SMA.pdfText) e no node (module.exports), pra poder
- * testar fora do app.
- */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) {
@@ -19,8 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  // agrupa os pedacinhos de texto que o pdf.js devolve em linhas
-  function linesFromItems(items) {
+    function linesFromItems(items) {
     const lines = [];
     (items || []).forEach(function (item) {
       const text = String(item.str || '');
@@ -71,9 +60,7 @@
     }).filter(function (line) { return line.text; });
   }
 
-  // junta as linhas de uma página em parágrafos: linha recuada ou com espaço extra
-  // em cima começa parágrafo novo
-  function pageParagraphs(lines, pageHeight) {
+      function pageParagraphs(lines, pageHeight) {
     const body = lines.filter(function (line) {
       if (/^[-–—\s]*\d{1,4}[-–—\s]*$/.test(line.text)) return false;
       if (pageHeight) {
@@ -116,8 +103,7 @@
     return paragraphs;
   }
 
-  // pdf de scanner não tem camada de texto: aqui a gente confere antes de oferecer o modo texto
-  async function hasSelectableText(pdf, maxPages) {
+    async function hasSelectableText(pdf, maxPages) {
     const limit = Math.min(Number(maxPages) || 3, pdf.numPages || 1);
     let chars = 0;
     for (let index = 1; index <= limit; index += 1) {
