@@ -63,7 +63,7 @@ Se você enviar um e-mail, o conteúdo será tratado pelo seu provedor de e-mail
 
 Lembretes e notificações são recursos opcionais. Quando você os ativa, o sistema operacional pode solicitar permissão para exibi-los. Os horários e as configurações dos lembretes são mantidos no dispositivo para que o app possa programá-los. O Sleep My Angel não recebe uma cópia dessas notificações.
 
-O acesso a arquivos, fotos, áudio ou notificações só é utilizado quando necessário para o recurso correspondente e conforme as permissões concedidas pelo sistema.
+O acesso a arquivos, fotos, áudio ou notificações só é utilizado quando necessário para o recurso correspondente e conforme as permissões concedidas pelo sistema. No Android, o atualizador também pode solicitar a permissão de instalar aplicativos desconhecidos para instalar uma versão que você escolheu baixar.
 
 ## 7. Compartilhamento, venda e publicidade
 
