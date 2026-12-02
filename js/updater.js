@@ -1,6 +1,6 @@
 (function () {
   const SMA = window.SMA;
-  const APP_VERSION = '1.15.0-beta.4';
+  const APP_VERSION = '1.15.0-beta.5';
   const CHECK_KEY = 'sma_last_update_check';
   const NOTIFIED_UPDATE_KEY = 'sma_notified_update_version';
   const REPO_RELEASES = 'https://github.com/sorodeleite/sleep-my-angel/releases';
