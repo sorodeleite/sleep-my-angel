@@ -138,7 +138,6 @@
     paintBed(right, settings, sampleRate, Math.random() * TAU + 1.7, Math.random() * TAU + 2.9);
     paintDrops(left, right, settings, sampleRate);
 
-    // crossfades the end of the buffer into the beginning, so the loop has no seam
     for (let index = 0; index < fadeLength; index += 1) {
       const angle = (index / fadeLength) * (Math.PI / 2);
       const rise = Math.sin(angle);
