@@ -46,8 +46,18 @@ function tracksFromDirectory(category, directory, prefix) {
   } catch (error) {
     return [];
   }
-  if (!isInsideDirectory(root, selected) || !fs.statSync(selected).isDirectory()) return [];
-  return fs.readdirSync(selected)
+  try {
+    if (!isInsideDirectory(root, selected) || !fs.statSync(selected).isDirectory()) return [];
+  } catch (error) {
+    return [];
+  }
+  let names;
+  try {
+    names = fs.readdirSync(selected);
+  } catch (error) {
+    return [];
+  }
+  return names
     .filter((fileName) => AUDIO_PATTERN.test(fileName))
     .sort((a, b) => a.localeCompare(b, 'pt-BR'))
     .map((fileName) => {
@@ -138,7 +148,8 @@ function createWindow() {
   });
 
   const appEntry = pathToFileURL(path.join(__dirname, 'index.html')).href;
-  mainWindow.webContents.on('will-navigate', (event, url) => {
+  mainWindow.webContents.on('will-navigate', (event, navigation) => {
+    const url = typeof navigation === 'string' ? navigation : (navigation && navigation.url) || '';
     if (url !== appEntry) event.preventDefault();
   });
 
