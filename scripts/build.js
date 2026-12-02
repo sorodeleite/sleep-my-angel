@@ -17,6 +17,32 @@ const files = [
 ];
 const directories = ['js', 'assets'];
 
+
+async function ensureEmojiFont() {
+  const destination = path.join(root, 'assets', 'fonts', 'apple-emoji.ttf');
+  const expectedSize = 2691100;
+  const expectedBlobSha = 'dd87e820d00c206539421ef450132d6d3c711543';
+  function gitBlobSha(buffer) {
+    const header = Buffer.concat([Buffer.from('blob ' + buffer.length), Buffer.from([0])]);
+    return require('crypto').createHash('sha1').update(header).update(buffer).digest('hex');
+  }
+  if (fs.existsSync(destination)) {
+    const existing = fs.readFileSync(destination);
+    if (existing.length === expectedSize && gitBlobSha(existing) === expectedBlobSha) return;
+    throw new Error('a fonte Apple Emoji local está incompleta ou foi alterada; remova assets/fonts/apple-emoji.ttf e tente novamente');
+  }
+  const source = 'https://raw.githubusercontent.com/sorodeleite/little-pause/50b69532d1d0855440f0e2631c878b3b0ceddbe2/app/src/main/assets/calendar/emoji/apple-emoji.ttf';
+  const response = await fetch(source);
+  if (!response.ok) throw new Error('não consegui obter a fonte Apple Emoji do Little Pause (HTTP ' + response.status + ')');
+  const font = Buffer.from(await response.arrayBuffer());
+  if (font.length !== expectedSize || gitBlobSha(font) !== expectedBlobSha) {
+    throw new Error('a fonte Apple Emoji recebida não corresponde à versão validada do Little Pause');
+  }
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  fs.writeFileSync(destination, font);
+  console.log('fonte Apple Emoji do Little Pause preparada (' + Math.round(font.length / 1024) + ' KB)');
+}
+
 function copyFile(name, destination) {
   const source = path.join(root, name);
   if (!fs.existsSync(source)) {
@@ -66,9 +92,11 @@ function copyAppAudio(destination) {
   console.log('meditações no app: ' + files.length + ' faixas, ' + Math.round(total / 1024 / 1024) + ' MB');
 }
 
-generateAudioManifest({ quiet: true });
+(async function () {
+  await ensureEmojiFont();
+  generateAudioManifest({ quiet: true });
 
-for (const target of targets) {
+  for (const target of targets) {
   const destination = path.join(root, target);
   fs.rmSync(destination, { recursive: true, force: true });
   fs.mkdirSync(destination, { recursive: true });
@@ -85,5 +113,9 @@ for (const target of targets) {
     copyAppAudio(destination);
   }
 
-  console.log('build ' + target + ' pronto');
-}
+    console.log('build ' + target + ' pronto');
+  }
+})().catch(function (error) {
+  console.error(error);
+  process.exitCode = 1;
+});

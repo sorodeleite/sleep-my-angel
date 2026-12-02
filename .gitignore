@@ -28,3 +28,6 @@ assets/books/texto/*.txt
 # Android signing material must never be committed.
 android/keystore/
 android/keystore.properties
+
+# gerada no build a partir da fonte já usada pelo Little Pause
+assets/fonts/apple-emoji.ttf
