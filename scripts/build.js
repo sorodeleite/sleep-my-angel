@@ -32,7 +32,7 @@ function copyDirectory(name, destination) {
     filter: function (file) {
       if (/\.(azw3|azw|mobi|prc)$/i.test(file)) return false;
       if (/assets[\\/]books[\\/]texto[\\/].*\.txt$/i.test(file)) return false;
-      if (/assets[\\/]readme-photos[\\/]/i.test(file)) {
+      if (/assets[\\/]readme-photos[\\/]/i.test(file) && path.basename(file) !== 'readme-photos') {
         const appImages = new Set([
           'tumblr_095bd1f9adbbfc70eabb0168b575af87_0802485b_1280.jpg',
           'tumblr_3627acec240809122de5d5afa6912f5b_16b02d5f_1280.webp',
