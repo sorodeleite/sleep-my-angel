@@ -649,7 +649,7 @@
     const timer = new SMA.SleepTimer(player);
     timer.init();
 
-    SMA.Affirmations.init();
+    await SMA.Affirmations.init();
     SMA.Recipes.init();
     bindPlayer(player, library);
     initKeyboard(player);
