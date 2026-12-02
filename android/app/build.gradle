@@ -5,7 +5,8 @@ def keystoreProperties = new Properties()
 def hasStableKeystore = false
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-    hasStableKeystore = rootProject.file(keystoreProperties['storeFile']).exists()
+    def configuredStore = keystoreProperties.getProperty('storeFile')
+    hasStableKeystore = configuredStore && rootProject.file(configuredStore).exists()
 }
 
 android {
@@ -43,6 +44,8 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (hasStableKeystore) {
                 signingConfig signingConfigs.release
+            } else {
+                throw new GradleException("Release signing is not configured. Keep the signing key outside Git and provide android/keystore.properties locally.")
             }
         }
     }
