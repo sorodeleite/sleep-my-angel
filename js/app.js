@@ -154,8 +154,8 @@
       const preview = editor.querySelector('.avatar-crop-image');
       const size = stage.clientWidth || 260;
       const scale = baseScale * zoom;
-      const width = bitmap.width * scale;
-      const height = bitmap.height * scale;
+      const width = (bitmap.naturalWidth || bitmap.width) * scale;
+      const height = (bitmap.naturalHeight || bitmap.height) * scale;
       const minX = size - width;
       const minY = size - height;
       offsetX = Math.min(0, Math.max(minX, offsetX));
@@ -170,21 +170,40 @@
     function saveCrop() {
       if (!bitmap || !editor) return;
       const stage = editor.querySelector('.avatar-crop-stage');
-      const size = stage.clientWidth || 260;
-      const outputSize = 480;
-      const scale = baseScale * zoom;
+      const preview = editor.querySelector('.avatar-crop-image');
+      const stageRect = stage.getBoundingClientRect();
+      const imageRect = preview.getBoundingClientRect();
+      const outputSize = 512;
+      const naturalWidth = bitmap.naturalWidth || bitmap.width;
+      const naturalHeight = bitmap.naturalHeight || bitmap.height;
+      const scaleX = naturalWidth / imageRect.width;
+      const scaleY = naturalHeight / imageRect.height;
+      const sourceX = Math.max(0, (stageRect.left - imageRect.left) * scaleX);
+      const sourceY = Math.max(0, (stageRect.top - imageRect.top) * scaleY);
+      const sourceWidth = Math.min(naturalWidth - sourceX, stageRect.width * scaleX);
+      const sourceHeight = Math.min(naturalHeight - sourceY, stageRect.height * scaleY);
+      if (!(sourceWidth > 0 && sourceHeight > 0)) {
+        SMA.toast('não consegui calcular o enquadramento dessa foto', 'error');
+        return;
+      }
       const canvas = document.createElement('canvas');
       canvas.width = outputSize;
       canvas.height = outputSize;
       const context = canvas.getContext('2d');
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
       context.drawImage(
         bitmap,
-        -offsetX / size * outputSize,
-        -offsetY / size * outputSize,
-        bitmap.width * scale / size * outputSize,
-        bitmap.height * scale / size * outputSize
+        sourceX,
+        sourceY,
+        sourceWidth,
+        sourceHeight,
+        0,
+        0,
+        outputSize,
+        outputSize
       );
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
       if (!SMA.writeText('user_avatar', dataUrl)) {
         SMA.toast('essa foto é grande demais para guardar', 'error');
         return;
@@ -209,10 +228,12 @@
         const preview = editor.querySelector('.avatar-crop-image');
         const slider = editor.querySelector('.avatar-crop-range');
         const stageSize = stage.clientWidth || 260;
-        baseScale = Math.max(stageSize / bitmap.width, stageSize / bitmap.height);
+        const naturalWidth = bitmap.naturalWidth || bitmap.width;
+        const naturalHeight = bitmap.naturalHeight || bitmap.height;
+        baseScale = Math.max(stageSize / naturalWidth, stageSize / naturalHeight);
         zoom = 1;
-        offsetX = (stageSize - bitmap.width * baseScale) / 2;
-        offsetY = (stageSize - bitmap.height * baseScale) / 2;
+        offsetX = (stageSize - naturalWidth * baseScale) / 2;
+        offsetY = (stageSize - naturalHeight * baseScale) / 2;
         preview.src = objectUrl;
         drawPreview();
 
