@@ -210,7 +210,7 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: sleep my angel v${{ steps.version.outputs.version }} · beta
           body: |
-            sleep my angel · beta 11
+            sleep my angel · atualização oficial
 
             **correção desta versão**
 
