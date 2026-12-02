@@ -357,6 +357,33 @@
         self.savePlaylist();
       });
 
+      this.playlistCoverEditInput = SMA.select('#playlist-cover-edit-input');
+      this.playlistCoverEditInput?.addEventListener('change', async function (event) {
+        const file = event.target.files && event.target.files[0];
+        const playlistId = event.target.dataset.playlistId;
+        event.target.value = '';
+        const playlist = self.playlists.find(function (item) { return item.id === playlistId; });
+        if (!file || !playlist || !file.type.startsWith('image/')) return;
+        if (file.size > 15 * 1024 * 1024) {
+          SMA.toast('a capa precisa ter até 15 MB');
+          return;
+        }
+        try {
+          const previousId = playlist.coverMediaId;
+          const coverId = await SMA.audioStore.put(file, { kind: 'cover' });
+          const record = await SMA.audioStore.get(coverId);
+          if (!record || !record.blob) throw new Error('falha ao verificar a capa');
+          playlist.coverMediaId = coverId;
+          playlist.cover = SMA.audioStore.url(coverId, record.blob);
+          this.persistPlaylists();
+          if (previousId) await SMA.audioStore.remove(previousId);
+          this.render();
+          SMA.toast('capa da playlist atualizada ♡');
+        } catch (error) {
+          SMA.toast('não consegui atualizar essa capa');
+        }
+      }.bind(this));
+
       this.playlistCoverInput = SMA.select('#playlist-cover-input');
       this.playlistCoverInput?.addEventListener('change', function (event) {
         const file = event.target.files && event.target.files[0];
@@ -671,6 +698,18 @@
 
       if (track.isPlaylist) {
         if (!track.builtin) {
+          const editCover = document.createElement('button');
+          editCover.type = 'button';
+          editCover.className = 'card-edit';
+          editCover.textContent = '✎';
+          editCover.setAttribute('aria-label', 'trocar capa da playlist');
+          editCover.addEventListener('click', function (event) {
+            event.stopPropagation();
+            if (!self.playlistCoverEditInput) return;
+            self.playlistCoverEditInput.dataset.playlistId = track.playlistId;
+            self.playlistCoverEditInput.click();
+          });
+          card.appendChild(editCover);
           const remove = document.createElement('button');
           remove.type = 'button';
           remove.className = 'card-remove';
