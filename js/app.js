@@ -208,7 +208,7 @@
         const stage = editor.querySelector('.avatar-crop-stage');
         const preview = editor.querySelector('.avatar-crop-image');
         const slider = editor.querySelector('.avatar-crop-range');
-        const stageSize = 260;
+        const stageSize = stage.clientWidth || 260;
         baseScale = Math.max(stageSize / bitmap.width, stageSize / bitmap.height);
         zoom = 1;
         offsetX = (stageSize - bitmap.width * baseScale) / 2;
