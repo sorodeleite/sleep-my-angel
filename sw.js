@@ -1,4 +1,4 @@
-const CACHE = 'sleep-my-angel-v34';
+const CACHE = 'sleep-my-angel-v35';
 const SHELL = [
   './',
   './index.html',
