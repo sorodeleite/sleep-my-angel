@@ -6218,8 +6218,12 @@ body.scripts-focus-mode #tab-scripts,
 body.scripts-focus-mode .scripts-root,
 body.scripts-focus-mode .scripts-shell,
 body.scripts-focus-mode .scripts-workspace {
+  display: flex;
+  flex-direction: column;
   height: 100%;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 
 body.scripts-focus-mode .scripts-shell {
