@@ -1,4 +1,13 @@
+@font-face {
+  font-family: 'Pooftie Apple Emoji';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('assets/fonts/apple-emoji.ttf') format('truetype');
+}
+
 :root {
+  --sma-emoji-font: 'Pooftie Apple Emoji';
   --bg-app: #f4f4f5;
   --bg-surface: #ffffff;
   --bg-subtle: #ececed;
@@ -26,6 +35,10 @@
   --shadow-hover: 0 8px 26px rgba(0, 0, 0, 0.06);
 }
 
+:root[data-emoji-mode="android"] {
+  --sma-emoji-font: 'Noto Color Emoji', 'Android Emoji';
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -39,7 +52,7 @@
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, var(--sma-emoji-font), sans-serif;
   background-color: var(--bg-app);
   color: var(--text-main);
   height: 100vh;
@@ -109,7 +122,7 @@ body {
   font-size: 12px;
   font-weight: 500;
   color: var(--text-muted);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono', var(--sma-emoji-font), monospace;
   letter-spacing: 0.02em;
   justify-self: center;
 }
@@ -661,7 +674,7 @@ body {
 }
 
 .hero-text h3 {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', var(--sma-emoji-font), serif;
   font-size: 24px;
   font-weight: 600;
   margin-bottom: 6px;
@@ -699,7 +712,7 @@ body {
 }
 
 .quote-content {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', var(--sma-emoji-font), serif;
   font-size: 20px;
   font-style: italic;
   line-height: 1.6;
@@ -787,7 +800,7 @@ body {
 }
 
 .timer-numbers {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono', var(--sma-emoji-font), monospace;
   font-size: 64px;
   font-weight: 600;
   letter-spacing: -0.02em;
@@ -988,7 +1001,7 @@ body {
 .rain-volume-value {
   min-width: 34px;
   color: var(--text-muted);
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono', var(--sma-emoji-font), monospace;
   font-size: 10px;
   text-align: right;
 }
@@ -1127,7 +1140,7 @@ body {
 
 .time-label {
   font-size: 10px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono', var(--sma-emoji-font), monospace;
   color: var(--text-muted);
   width: 36px;
 }
@@ -1656,7 +1669,7 @@ body {
 }
 
 .cookbook-title {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', var(--sma-emoji-font), serif;
   font-size: clamp(30px, 4vw, 40px);
   font-weight: 600;
   letter-spacing: -0.035em;
@@ -2047,7 +2060,7 @@ body {
 
 .recipe-sheet-title {
   flex: 1 1 100%;
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', var(--sma-emoji-font), serif;
   font-size: clamp(26px, 4vw, 36px);
   font-weight: 600;
   line-height: 1.05;
@@ -2528,14 +2541,14 @@ body {
 }
 
 .books-title {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', var(--sma-emoji-font), serif;
   font-size: 34px;
   font-weight: 600;
   letter-spacing: -0.03em;
 }
 
 .books-title span {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Plus Jakarta Sans', var(--sma-emoji-font), sans-serif;
   font-size: 0.45em;
   letter-spacing: 0;
 }
@@ -2642,7 +2655,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', var(--sma-emoji-font), serif;
   font-size: 54px;
   color: rgba(60, 50, 45, 0.5);
   background:
@@ -2690,7 +2703,7 @@ body {
 }
 
 .book-title {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', var(--sma-emoji-font), serif;
   font-size: 14px;
   font-weight: 600;
   line-height: 1.25;
@@ -2813,7 +2826,7 @@ body {
 }
 
 #book-edit-cover-fallback {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', var(--sma-emoji-font), serif;
   font-size: 30px;
   color: rgba(60, 50, 45, 0.5);
 }
@@ -2890,7 +2903,7 @@ body {
 }
 
 .reader-heading strong {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', var(--sma-emoji-font), serif;
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
@@ -3069,7 +3082,7 @@ body {
 .reader-view-text {
   overflow-y: auto;
   padding: 34px clamp(20px, 7vw, 86px) 70px;
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'Playfair Display', Georgia, var(--sma-emoji-font), serif;
   font-size: 19px;
   line-height: 1.8;
   max-width: 780px;
@@ -3159,7 +3172,7 @@ body {
 }
 
 .reader-toc h4 {
-  font-family: 'Playfair Display', serif;
+  font-family: 'Playfair Display', var(--sma-emoji-font), serif;
   font-size: 17px;
   margin: 0 6px 12px;
 }
@@ -3210,7 +3223,7 @@ body {
   margin: 20px 6px 8px;
   padding-top: 14px;
   border-top: 1px solid rgba(90, 75, 60, 0.12);
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Plus Jakarta Sans', var(--sma-emoji-font), sans-serif;
   font-size: 12px;
   letter-spacing: 0.02em;
 }
@@ -5413,6 +5426,29 @@ body {
   cursor: pointer;
 }
 
+
+.emoji-style-panel {
+  margin-top: 17px;
+  padding: 13px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+.emoji-style-heading { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.emoji-style-heading strong { color: var(--text-main); font-size: 11px; font-weight: 600; }
+.emoji-style-heading span { color: var(--text-muted); font-size: 10px; }
+.emoji-style-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.emoji-style-option {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 8px; border: 1px solid var(--border-color);
+  border-radius: 12px; background: #fff; color: var(--text-main);
+  font: inherit; font-size: 11px; cursor: pointer;
+}
+.emoji-style-option[aria-pressed="true"] {
+  border-color: var(--accent-pink-text); background: var(--accent-pink); color: var(--accent-pink-text);
+}
+.emoji-style-preview { font-size: 20px; line-height: 1; }
+
 #reminder-form {
   margin-top: 20px;
 }
@@ -5638,8 +5674,8 @@ body {
 .expanded-info { text-align: center; width: 100%; }
 .expanded-info h2 { font-size: 25px; font-weight: 600; }
 .expanded-info p { margin-top: 4px; color: #777; font-size: 17px; }
-.expanded-progress { display:flex; align-items:center; gap:12px; width:100%; max-width:520px; color:#6f7a80; font:12px 'JetBrains Mono',monospace; }
-.expanded-volume { width:100%; max-width:420px; display:flex; flex-direction:column; gap:8px; color:#6f7a80; font:12px 'JetBrains Mono',monospace; }
+.expanded-progress { display:flex; align-items:center; gap:12px; width:100%; max-width:520px; color:#6f7a80; font: 12px 'JetBrains Mono', var(--sma-emoji-font), monospace; }
+.expanded-volume { width:100%; max-width:420px; display:flex; flex-direction:column; gap:8px; color:#6f7a80; font: 12px 'JetBrains Mono', var(--sma-emoji-font), monospace; }
 .expanded-volume-head { display:flex; align-items:center; justify-content:space-between; }
 .expanded-volume-slider { width:100%; accent-color:#71838a; cursor:pointer; }
 .expanded-volume-value { color:#596b72; }
@@ -5826,7 +5862,7 @@ body:has(.bottom-player.is-empty) .tab-content-area { padding-bottom: 24px; }
 }
 .milanote-board-hint {
   position:absolute;top:45%;left:50%;width:80%;
-  color:#b9aab1;font-family:"Playfair Display",Georgia,serif;
+  color:#b9aab1;font-family: "Playfair Display",Georgia, var(--sma-emoji-font), serif;
   font-size:17px;line-height:1.8;text-align:center;
   transform:translate(-50%,-50%);pointer-events:none;
 }
