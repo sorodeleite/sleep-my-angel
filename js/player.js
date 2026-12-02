@@ -142,8 +142,9 @@
       const track = this.current();
       if (!track) return;
       const cover = track.cover || '';
-      const canUseArtwork = Boolean(cover);
-      const artwork = canUseArtwork && cover
+      const isVideoCover = Boolean(track.coverMediaType && track.coverMediaType.startsWith('video/'));
+      const canUseArtwork = Boolean(cover) && !isVideoCover;
+      const artwork = canUseArtwork
         ? [{ src: cover, sizes: '512x512' }]
         : [];
       try {
