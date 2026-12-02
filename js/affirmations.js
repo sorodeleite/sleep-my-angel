@@ -208,6 +208,16 @@
       meta.appendChild(count);
       const actions = document.createElement('div');
       actions.className = 'affirmation-playlist-actions';
+      const changeCover = document.createElement('button');
+      changeCover.type = 'button';
+      changeCover.className = 'action-btn';
+      changeCover.textContent = '✎ capa';
+      changeCover.addEventListener('click', function () {
+        const picker = elements.coverEdit;
+        if (!picker) return;
+        picker.dataset.playlistId = playlist.id;
+        picker.click();
+      });
       const play = document.createElement('button');
       play.type = 'button';
       play.className = 'btn-secondary';
@@ -223,6 +233,7 @@
         savePlaylists();
         renderPlaylists();
       });
+      actions.appendChild(changeCover);
       actions.appendChild(play);
       actions.appendChild(remove);
       row.appendChild(meta);
@@ -292,10 +303,21 @@
 
   function readCover(file) {
     return new Promise(function (resolve, reject) {
-      const reader = new FileReader();
-      reader.onload = function () { resolve(String(reader.result || '')); };
-      reader.onerror = function () { reject(new Error('não foi possível ler a capa')); };
-      reader.readAsDataURL(file);
+      const image = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      image.onload = function () {
+        const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        const context = canvas.getContext('2d');
+        if (!context) { URL.revokeObjectURL(objectUrl); reject(new Error('canvas indisponível')); return; }
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(objectUrl);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      image.onerror = function () { URL.revokeObjectURL(objectUrl); reject(new Error('não foi possível ler a capa')); };
+      image.src = objectUrl;
     });
   }
 
@@ -366,6 +388,7 @@
       volume: SMA.select('#affirmation-volume'),
       volumeValue: SMA.select('#affirmation-volume-value'),
       coverInput: SMA.select('#affirmation-playlist-cover'),
+      coverEdit: SMA.select('#affirmation-playlist-cover-edit'),
       coverName: SMA.select('#affirmation-playlist-cover-name'),
       coverPreview: SMA.select('#affirmation-playlist-cover-preview'),
       status: SMA.select('#affirmation-playback-status'),
@@ -385,6 +408,21 @@
       });
     }
     SMA.select('#btn-affirmation-playlist-cover')?.addEventListener('click', function () { elements.coverInput?.click(); });
+    elements.coverEdit?.addEventListener('change', async function (event) {
+      const file = event.target.files && event.target.files[0];
+      const playlistId = event.target.dataset.playlistId;
+      event.target.value = '';
+      const playlist = playlists.find(function (item) { return item.id === playlistId; });
+      if (!file || !playlist || !file.type.startsWith('image/')) return;
+      try {
+        playlist.cover = await readCover(file);
+        savePlaylists();
+        renderPlaylists();
+        SMA.toast('capa atualizada ♡');
+      } catch (error) {
+        SMA.toast('não consegui atualizar essa capa');
+      }
+    });
     elements.coverInput?.addEventListener('change', function (event) {
       const file = event.target.files && event.target.files[0];
       event.target.value = '';
