@@ -498,19 +498,6 @@ function setupPinterest({ ipcMain, session }) {
     return requestResource(url, sourcePath, handler, appVersion);
   });
 
-  ipcMain.handle('pinterest-debug', async () => {
-    await loadSessionCookies();
-    const csrf = cookieJar.get('csrftoken') || '';
-    return {
-      cookies: Array.from(cookieJar.keys()),
-      csrfLength: csrf.length,
-      csrfStart: csrf.slice(0, 5),
-      auth: cookieJar.get('_auth') || '',
-      sessionLength: String(cookieJar.get('_pinterest_sess') || '').length,
-      cookieHeader: cookieHeader()
-    };
-  });
-
   ipcMain.handle('pinterest-status', async () => {
     const identity = await detectIdentity(false);
     return {
