@@ -504,7 +504,7 @@
       stopPlayback('reprodução interrompida');
     });
 
-    if ('speechSynthesis' in window) {
+    if (window.SleepTTS || 'speechSynthesis' in window) {
       getVoices();
       if (!window.SleepTTS) window.speechSynthesis.addEventListener('voiceschanged', getVoices);
       let voiceAttempts = 0;
