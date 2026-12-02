@@ -1,6 +1,6 @@
 {
   "name": "sleep-my-angel",
-  "version": "1.14.4",
+  "version": "1.14.5",
   "private": true,
   "description": "cozy sleep companion with rain, ambient frequencies, affirmations and night rituals",
   "main": "main.js",
@@ -14,10 +14,20 @@
     "audio:manifest": "node scripts/audio-manifest.js",
     "cap:sync": "node scripts/build.js && npx cap sync android"
   },
-  "keywords": ["sleep", "player", "ambient", "meditation", "moodboard", "pinterest", "aesthetic"],
+  "keywords": [
+    "sleep",
+    "player",
+    "ambient",
+    "meditation",
+    "moodboard",
+    "pinterest",
+    "aesthetic"
+  ],
   "author": "u3unicornios",
   "license": "MIT",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
     "electron": "^40.8.0",
