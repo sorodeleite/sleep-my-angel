@@ -52,7 +52,7 @@
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, var(--sma-emoji-font), sans-serif;
+  font-family: 'Plus Jakarta Sans', var(--sma-emoji-font), -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-app);
   color: var(--text-main);
   height: 100vh;
@@ -6198,6 +6198,42 @@ html[data-theme="dark"] #modal-recipe .btn-secondary {
 .scripts-root {
   min-height: 70vh;
 }
+
+/* visualização ampliada dos scripts */
+body.scripts-focus-mode .titlebar,
+body.scripts-focus-mode .top-mello-widget,
+body.scripts-focus-mode .nav-tabs,
+body.scripts-focus-mode .bottom-player {
+  display: none !important;
+}
+
+body.scripts-focus-mode .tab-content-area {
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+}
+
+body.scripts-focus-mode #tab-scripts,
+body.scripts-focus-mode .scripts-root,
+body.scripts-focus-mode .scripts-shell,
+body.scripts-focus-mode .scripts-workspace {
+  height: 100%;
+  min-height: 0;
+}
+
+body.scripts-focus-mode .scripts-shell {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+body.scripts-focus-mode .scripts-page-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 
 .scripts-shell {
   display: grid;
