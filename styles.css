@@ -7128,6 +7128,28 @@ body.scripts-focus-mode .scripts-page-scroll {
 .sc-card.tint-butter { background: #fffcf2; border-color: #f0e6c7; }
 .sc-card.tint-lavender { background: #f9f6fd; border-color: #e4dbf2; }
 
+.sc-spotify-card {
+  min-width: 260px;
+  min-height: 150px;
+}
+
+.sc-spotify-frame {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #1f1f1f;
+}
+
+.sc-spotify-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 152px;
+  border: 0;
+  border-radius: 10px;
+}
+
 .sc-card-head {
   display: flex;
   align-items: center;
