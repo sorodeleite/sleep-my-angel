@@ -321,7 +321,7 @@
 
   function translateElement(element, lang) {
     if (!element || element.nodeType !== 1) return;
-    if (element.matches('input, textarea, select, option, script, style, [contenteditable="true"], [data-no-translate]')) return;
+    if (element.matches('select, option, script, style, [contenteditable="true"], [data-no-translate]')) return;
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
