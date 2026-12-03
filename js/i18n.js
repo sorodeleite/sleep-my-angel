@@ -279,11 +279,15 @@
       if (!parent || parent.closest('input, textarea, select, option, script, style, [contenteditable="true"], [data-no-translate]')) return;
       node.nodeValue = translateText(node.nodeValue, lang);
     });
-    ['placeholder', 'title', 'aria-label'].forEach(function (attribute) {
-      if (!element.hasAttribute(attribute)) return;
-      const current = element.getAttribute(attribute);
-      const next = translateText(current, lang);
-      if (next !== current) element.setAttribute(attribute, next);
+    const elements = [element].concat(Array.from(element.querySelectorAll('*')));
+    elements.forEach(function (item) {
+      if (item.matches('input, textarea, select, option, script, style, [contenteditable="true"], [data-no-translate]')) return;
+      ['placeholder', 'title', 'aria-label'].forEach(function (attribute) {
+        if (!item.hasAttribute(attribute)) return;
+        const current = item.getAttribute(attribute);
+        const next = translateText(current, lang);
+        if (next !== current) item.setAttribute(attribute, next);
+      });
     });
   }
 
