@@ -5780,6 +5780,53 @@ body {
 }
 
 
+.topic-color-panel {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-card);
+}
+.topic-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.topic-color-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 12px;
+}
+.topic-color-item input {
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.tab-pane[data-topic-color] {
+  border-top: 3px solid var(--topic-accent);
+}
+.nav-tab-btn[data-topic-color] {
+  box-shadow: inset 0 -2px var(--topic-accent);
+}
+.nav-tab-btn[data-topic-color].active {
+  background: color-mix(in srgb, var(--topic-accent) 18%, transparent);
+}
+@media (max-width: 420px) {
+  .topic-color-grid { grid-template-columns: 1fr; }
+}
+
 .emoji-style-panel {
   margin-top: 17px;
   padding: 13px;
@@ -7128,6 +7175,28 @@ body.scripts-focus-mode .scripts-page-scroll {
 .sc-card.tint-butter { background: #fffcf2; border-color: #f0e6c7; }
 .sc-card.tint-lavender { background: #f9f6fd; border-color: #e4dbf2; }
 
+.sc-spotify-card {
+  min-width: 260px;
+  min-height: 150px;
+}
+
+.sc-spotify-frame {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #1f1f1f;
+}
+
+.sc-spotify-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 152px;
+  border: 0;
+  border-radius: 10px;
+}
+
 .sc-card-head {
   display: flex;
   align-items: center;
@@ -7540,4 +7609,29 @@ html[data-theme="dark"] .avatar-crop-stage { background: #302a35; }
 @media (max-width: 420px) {
   .avatar-crop-dialog { padding: 18px; }
   .avatar-crop-stage { width: min(260px, 72vw); height: min(260px, 72vw); }
+}
+
+.language-panel {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-card);
+}
+.sma-language-select {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 13px;
+}
+.language-beta-note {
+  margin-top: 7px;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.45;
 }

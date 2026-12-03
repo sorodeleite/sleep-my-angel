@@ -32,6 +32,7 @@
   let playback = null;
   let availableVoices = [];
   let playlistCoverFile = null;
+  let playlistCoverPreviewUrl = '';
   let affirmationVolume = SMA.readJSON('sma_affirmation_volume', 1);
 
   function normalize(item) {
@@ -68,7 +69,7 @@
   }
 
   function savePlaylists() {
-    SMA.writeJSON('user_affirmation_playlists', playlists);
+    return SMA.writeJSON('user_affirmation_playlists', playlists);
   }
 
   function getVoices() {
@@ -318,9 +319,14 @@
       remove.className = 'action-btn';
       remove.textContent = '×';
       remove.setAttribute('aria-label', 'excluir playlist ' + playlist.name);
-      remove.addEventListener('click', function () {
-        playlists.splice(index, 1);
-        savePlaylists();
+      remove.addEventListener('click', async function () {
+        const removed = playlists.splice(index, 1)[0];
+        if (!savePlaylists()) {
+          playlists.splice(index, 0, removed);
+          SMA.toast('não consegui salvar a exclusão. sua playlist continua aqui', 'error');
+          return;
+        }
+        if (removed.coverMediaId) await SMA.audioStore.remove(removed.coverMediaId);
         renderPlaylists();
       });
       actions.appendChild(changeCover);
@@ -414,17 +420,25 @@
         return;
       }
     }
-    playlists.push({
+    const playlist = {
       id: 'affirmation-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       name: name.slice(0, 50),
       cover: cover,
       coverMediaId: coverMediaId,
       items: items.map(normalize)
-    });
-    savePlaylists();
+    };
+    playlists.push(playlist);
+    if (!savePlaylists()) {
+      playlists.pop();
+      if (coverMediaId) await SMA.audioStore.remove(coverMediaId);
+      SMA.toast('não consegui salvar a playlist. seus dados continuam selecionados', 'error');
+      return;
+    }
     selectedQuotes = [];
     if (nameInput) nameInput.value = '';
     playlistCoverFile = null;
+    if (playlistCoverPreviewUrl) URL.revokeObjectURL(playlistCoverPreviewUrl);
+    playlistCoverPreviewUrl = '';
     if (elements.coverName) elements.coverName.textContent = 'capa padrão';
     if (elements.coverPreview) { elements.coverPreview.hidden = true; elements.coverPreview.textContent = ''; }
     render();
@@ -445,7 +459,11 @@
       quote: text,
       author: authorInput.value.trim() || 'Meu Eu Ideal'
     }));
-    SMA.writeJSON('user_affirmations', quotes);
+    if (!SMA.writeJSON('user_affirmations', quotes)) {
+      quotes.pop();
+      SMA.toast('não consegui salvar a afirmação. tente novamente', 'error');
+      return;
+    }
     activeIndex = quotes.length - 1;
     textInput.value = '';
     authorInput.value = '';
@@ -504,9 +522,17 @@
         const coverId = await SMA.audioStore.put(file, { kind: 'cover' });
         const record = await SMA.audioStore.get(coverId);
         if (!record || !record.blob) throw new Error('falha ao verificar a capa');
+        const previousCoverId = playlist.coverMediaId;
+        const previousCover = playlist.cover;
         playlist.coverMediaId = coverId;
         playlist.cover = SMA.audioStore.url(coverId, record.blob);
-        savePlaylists();
+        if (!savePlaylists()) {
+          playlist.coverMediaId = previousCoverId;
+          playlist.cover = previousCover;
+          await SMA.audioStore.remove(coverId);
+          SMA.toast('não consegui salvar a nova capa. a capa anterior foi mantida', 'error');
+          return;
+        }
         if (previousId) await SMA.audioStore.remove(previousId);
         renderPlaylists();
         SMA.toast('capa atualizada ♡');
@@ -519,11 +545,13 @@
       event.target.value = '';
       if (!file || !file.type.startsWith('image/')) return;
       playlistCoverFile = file;
+      if (playlistCoverPreviewUrl) URL.revokeObjectURL(playlistCoverPreviewUrl);
       if (elements.coverName) elements.coverName.textContent = file.name;
       if (elements.coverPreview) {
         const image = document.createElement('img');
         image.alt = 'prévia da capa da playlist';
-        image.src = URL.createObjectURL(file);
+        playlistCoverPreviewUrl = URL.createObjectURL(file);
+        image.src = playlistCoverPreviewUrl;
         elements.coverPreview.textContent = '';
         elements.coverPreview.appendChild(image);
         elements.coverPreview.hidden = false;

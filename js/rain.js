@@ -294,12 +294,10 @@
       right[index] -= mean;
       peak = Math.max(peak, Math.abs(left[index]), Math.abs(right[index]));
     }
-    const scale = peak > 0.95 ? 0.95 / peak : 1;
-    if (scale !== 1) {
-      for (let index = 0; index < length; index += 1) {
-        left[index] *= scale;
-        right[index] *= scale;
-      }
+    const scale = peak > 0.0001 ? 0.72 / peak : 1;
+    for (let index = 0; index < length; index += 1) {
+      left[index] *= scale;
+      right[index] *= scale;
     }
   }
 
@@ -390,8 +388,8 @@
     scheduleThunder(first) {
       clearTimeout(this.thunderTimer);
       const delay = first
-        ? 6000 + Math.random() * 8000
-        : 10000 + Math.random() * 14000;
+        ? 3500 + Math.random() * 4500
+        : 9000 + Math.random() * 15000;
       this.thunderTimer = setTimeout(() => {
         this.thunderTimer = null;
         if (!this.active || this.preset !== 'thunder') return;

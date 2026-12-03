@@ -214,24 +214,20 @@ jobs:
           body: |
             sleep my angel · atualização oficial
 
-            **correção desta versão**
-
-            - leitura em voz alta das afirmações corrigida no Android: o app agora utiliza o mecanismo nativo de síntese de voz, com espera pela inicialização, seleção de voz e controle de volume.
-            - o mecanismo nativo tenta alternativas de idioma quando o aparelho não possui uma voz pt-BR instalada.
-            - reprodução contínua das playlists de afirmações acompanha o término de cada fala e encerra os temporizadores corretamente.
-            - o atualizador compara as versões de todas as releases publicadas e escolhe a maior versão semântica.
-
             **novidades desta versão**
 
-            - playlists personalizadas de afirmações: selecione, organize e salve suas sequências
-            - repetição automática da playlist pelo tempo escolhido, de 1 a 180 minutos
-            - leitura em voz alta com as vozes disponíveis em português no aparelho
-            - escolha de voz quando o Android disponibilizar mais de uma opção
-            - controles para iniciar e interromper a sessão, com tempo restante
+            - escolha entre português, inglês e espanhol nas configurações do coração; as traduções em inglês e espanhol estão em beta
+            - personalização independente das cores dos tópicos do aplicativo
+            - cartões do Spotify incorporados aos Scripts
+            - trovões mais perceptíveis na opção chuva com raios, sem substituir o áudio de chuva
+            - cores personalizáveis nos cartões dos Scripts
 
-            **também nesta versão**
-            - emojis no estilo iPhone dentro dos scripts estilo Milanote
-            - botão para ampliar a tela dos scripts e esconder o cabeçalho do app
+            **correções e estabilidade**
+
+            - proteção contra falhas ao salvar playlists, capas, afirmações, notas, eventos e dados do calendário
+            - restauração dos dados anteriores quando uma gravação parcial falha
+            - avisos quando o armazenamento dos Scripts não consegue salvar alterações
+            - limpeza de capas armazenadas quando playlists são removidas
 
             continue fazendo backups regulares antes de testar versões beta.
           files: sleep-my-angel.apk

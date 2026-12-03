@@ -888,14 +888,19 @@
         }
       }
       this.playlists.push({
-        id: String(Date.now()),
+        id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 7),
         name: name.slice(0, 60),
         color: this.selectedColor,
         coverMediaId: coverMediaId,
         cover: coverMediaId ? SMA.audioStore.url(coverMediaId, (await SMA.audioStore.get(coverMediaId)).blob) : '',
         trackIds: trackIds
       });
-      this.persistPlaylists();
+      if (!this.persistPlaylists()) {
+        this.playlists.pop();
+        if (coverMediaId) await SMA.audioStore.remove(coverMediaId);
+        SMA.toast('não consegui salvar a playlist. tente novamente', 'error');
+        return;
+      }
       this.playlistModal.classList.remove('open');
       this.filter = 'playlists';
       this.activePlaylistId = null;
@@ -906,13 +911,19 @@
       SMA.toast('playlist criada ‧°');
     }
 
-    removePlaylist(playlistId) {
+    async removePlaylist(playlistId) {
       const playlist = this.playlists.find((item) => item.id === playlistId);
       if (!playlist) return;
       if (!window.confirm('apagar a playlist "' + playlist.name + '"?')) return;
+      const previous = this.playlists;
       this.playlists = this.playlists.filter((item) => item.id !== playlistId);
+      if (!this.persistPlaylists()) {
+        this.playlists = previous;
+        SMA.toast('não consegui apagar a playlist. ela continua salva', 'error');
+        return;
+      }
       if (playlistId === CORVO_SECO.id) SMA.writeText('corvo_seco_hidden', '1');
-      this.persistPlaylists();
+      if (playlist.coverMediaId) await SMA.audioStore.remove(playlist.coverMediaId);
       if (this.activePlaylistId === playlistId) this.activePlaylistId = null;
       this.render();
       SMA.toast('playlist apagada');
@@ -926,7 +937,7 @@
         coverMediaId: playlist.coverMediaId || '',
         trackIds: playlist.trackIds
       }));
-      SMA.writeJSON('custom_playlists', saved);
+      return SMA.writeJSON('custom_playlists', saved);
     }
 
     findTrack(trackId) {

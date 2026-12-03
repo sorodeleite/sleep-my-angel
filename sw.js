@@ -1,4 +1,4 @@
-const CACHE = 'sleep-my-angel-v37';
+const CACHE = 'sleep-my-angel-v40';
 const SHELL = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
   './js/utils.js',
+  './js/i18n.js',
   './js/track-name.js',
   './js/storage.js',
   './js/backup.js',

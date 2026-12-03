@@ -50,6 +50,25 @@
 
   migrateLittlePlaceData();
 
+  function activeLocale() {
+    const language = SMA.I18n ? SMA.I18n.language() : 'pt-BR';
+    return language === 'en' ? 'en-US' : language === 'es' ? 'es-ES' : 'pt-BR';
+  }
+
+  function localizedMonths(style) {
+    const locale = activeLocale();
+    return Array.from({ length: 12 }, function (_, month) {
+      return new Intl.DateTimeFormat(locale, { month: style || 'long' }).format(new Date(2024, month, 1));
+    });
+  }
+
+  function localizedWeekdays() {
+    const locale = activeLocale();
+    return Array.from({ length: 7 }, function (_, day) {
+      return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2024, 0, day + 7));
+    });
+  }
+
   const state = {
     month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     selected: '',
@@ -198,8 +217,9 @@
         const current = String(state.notes[date] || '');
         state.notes[date] = current ? current + '\n' + text : text;
       });
-      saveObject(NOTE_KEY, state.notes);
-      try { localStorage.setItem(TASKS_MIGRATED_KEY, '1'); } catch (error) {  }
+      if (saveObject(NOTE_KEY, state.notes)) {
+        try { localStorage.setItem(TASKS_MIGRATED_KEY, '1'); } catch (error) {  }
+      }
     }
 
     if (Events && !localStorage.getItem(EVENTS_MIGRATED_KEY)) {
@@ -215,7 +235,7 @@
           });
           if (evento) list = Events.comEvento(list, evento);
         });
-        Events.guardar(localStorage, list);
+        if (!Events.guardar(localStorage, list)) return;
       }
       try { localStorage.setItem(EVENTS_MIGRATED_KEY, '1'); } catch (error) {  }
     }
@@ -230,7 +250,7 @@
   }
 
   function shell() {
-    const weekdays = WEEKDAYS.map(function (day) {
+    const weekdays = localizedWeekdays().map(function (day) {
       return '<span data-dia="' + day + '">' + day + '</span>';
     }).join('');
 
@@ -528,7 +548,10 @@
     const deleteEvent = event.target.closest('[data-delete-event]');
     if (deleteEvent) {
       const id = deleteEvent.dataset.deleteEvent;
-      saveEvents(Events.semEvento(events(), id));
+      if (!saveEvents(Events.semEvento(events(), id))) {
+        SMA.toast('não consegui excluir o evento. ele continua salvo', 'error');
+        return;
+      }
       renderEventList();
       renderCalendar();
       return;
@@ -551,7 +574,10 @@
     if (end < state.draft.date) end = state.draft.date;
     const evento = Events.criar({ titulo: title, inicio: state.draft.date, fim: end, cor: state.eventColor });
     if (!evento) return;
-    saveEvents(Events.comEvento(events(), evento));
+    if (!saveEvents(Events.comEvento(events(), evento))) {
+      SMA.toast('não consegui salvar o evento. tente novamente', 'error');
+      return;
+    }
     root.querySelector('#cal-event-title').value = '';
     root.querySelector('#cal-event-end').value = state.draft.date;
     renderEventList();
@@ -595,7 +621,7 @@
     const label = root.querySelector('#cal-month-title');
     if (!grid || !label) return;
     applyStyle();
-    label.textContent = MONTHS[state.month.getMonth()] + ' ' + state.month.getFullYear();
+    label.textContent = new Intl.DateTimeFormat(activeLocale(), { month: 'long', year: 'numeric' }).format(state.month);
 
     const year = state.month.getFullYear();
     const month = state.month.getMonth();
@@ -657,7 +683,7 @@
       }
 
       const tasks = noteLines(state.notes[key]);
-      const aria = day + ' de ' + MONTHS[date.getMonth()] + (tasks.length ? ': ' + tasks.join(', ') : '');
+      const aria = new Intl.DateTimeFormat(activeLocale(), { day: 'numeric', month: 'long' }).format(date) + (tasks.length ? ': ' + tasks.join(', ') : '');
       cell.setAttribute('aria-label', aria);
       grid.appendChild(cell);
       dates.push(key);
@@ -789,7 +815,7 @@
   function shortDate(key) {
     const date = parseDate(key);
     if (!date) return '';
-    return date.getDate() + ' ' + MONTHS[date.getMonth()].slice(0, 3);
+    return new Intl.DateTimeFormat(activeLocale(), { day: 'numeric', month: 'short' }).format(date);
   }
 
   function positionBars() {
@@ -843,7 +869,7 @@
       photo: photo && photo.src ? { src: photo.src, frente: Boolean(photo.frente) } : null
     };
     const modal = root.querySelector('#cal-day-modal');
-    modal.querySelector('#cal-day-date').textContent = date.toLocaleDateString('pt-BR', {
+    modal.querySelector('#cal-day-date').textContent = date.toLocaleDateString(activeLocale(), {
       weekday: 'long', day: 'numeric', month: 'long'
     });
     modal.querySelector('#cal-day-notes').value = state.draft.notes;
@@ -945,6 +971,11 @@
   function saveDay() {
     if (!state.draft) return;
     const key = state.draft.date;
+    const previous = {
+      notes: Object.assign({}, state.notes),
+      reactions: Object.assign({}, state.reactions),
+      photos: Object.assign({}, state.photos)
+    };
     const text = root.querySelector('#cal-day-notes').value.trim();
     if (text) state.notes[key] = text;
     else delete state.notes[key];
@@ -955,21 +986,45 @@
     const savedNotes = saveObject(NOTE_KEY, state.notes);
     const savedReactions = saveObject(REACTION_KEY, state.reactions);
     const savedPhotos = saveObject(PHOTO_KEY, state.photos);
-    const saved = savedNotes && savedReactions && savedPhotos;
+    if (!savedNotes || !savedReactions || !savedPhotos) {
+      state.notes = previous.notes;
+      state.reactions = previous.reactions;
+      state.photos = previous.photos;
+      const restored = saveObject(NOTE_KEY, state.notes) &&
+        saveObject(REACTION_KEY, state.reactions) &&
+        saveObject(PHOTO_KEY, state.photos);
+      SMA.toast(restored ? 'não consegui guardar. as informações anteriores foram mantidas' : 'houve uma falha ao recuperar os dados. faça um backup antes de continuar', 'error');
+      return;
+    }
     closeDay();
     renderCalendar();
-    SMA.toast(saved ? 'dia guardado ♡' : 'não consegui guardar tudo. o armazenamento pode estar cheio.', saved ? undefined : 'error');
+    SMA.toast('dia guardado ♡');
   }
 
   function clearDay() {
     if (!state.draft) return;
     const key = state.draft.date;
+    const previous = {
+      notes: Object.assign({}, state.notes),
+      reactions: Object.assign({}, state.reactions),
+      photos: Object.assign({}, state.photos)
+    };
     delete state.notes[key];
     delete state.reactions[key];
     delete state.photos[key];
-    saveObject(NOTE_KEY, state.notes);
-    saveObject(REACTION_KEY, state.reactions);
-    saveObject(PHOTO_KEY, state.photos);
+    const savedNotes = saveObject(NOTE_KEY, state.notes);
+    const savedReactions = saveObject(REACTION_KEY, state.reactions);
+    const savedPhotos = saveObject(PHOTO_KEY, state.photos);
+    if (!savedNotes || !savedReactions || !savedPhotos) {
+      state.notes = previous.notes;
+      state.reactions = previous.reactions;
+      state.photos = previous.photos;
+      const restored = saveObject(NOTE_KEY, state.notes) &&
+        saveObject(REACTION_KEY, state.reactions) &&
+        saveObject(PHOTO_KEY, state.photos);
+      SMA.toast(restored ? 'não consegui limpar. as informações anteriores foram mantidas' : 'houve uma falha ao recuperar os dados. faça um backup antes de continuar', 'error');
+      return;
+    }
     closeDay();
     renderCalendar();
     SMA.toast('dia limpinho ♡');
@@ -1413,5 +1468,19 @@
     }).join('') + more : '<p class="cal-st-empty">nenhum adesivo encontrado</p>';
   }
 
-  SMA.PersonalPlanner = { init: init };
+  SMA.PersonalPlanner = {
+    init: init,
+    refreshLanguage: function () {
+      if (!root) return;
+      renderCalendar();
+      renderEventList();
+      if (state.draft) {
+        renderDayPreview();
+        renderReactions();
+        renderEventColors();
+        renderDayPhoto();
+      }
+      if (state.stickerOpen) renderStickerDrawer();
+    }
+  };
 })();
