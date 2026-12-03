@@ -332,7 +332,7 @@
     });
     const elements = [element].concat(Array.from(element.querySelectorAll('*')));
     elements.forEach(function (item) {
-      if (item.matches('input, textarea, select, option, script, style, [contenteditable="true"], [data-no-translate]')) return;
+      if (item.matches('select, option, script, style, [contenteditable="true"], [data-no-translate]')) return;
       ['placeholder', 'title', 'aria-label'].forEach(function (attribute) {
         if (!item.hasAttribute(attribute)) return;
         const current = item.getAttribute(attribute);
