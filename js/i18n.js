@@ -1,0 +1,338 @@
+(function () {
+  const SMA = window.SMA;
+  const STORAGE_KEY = 'sma_language';
+  const entries = [
+    ['hoje', 'today', 'hoy'],
+    ['política de privacidade', 'privacy policy', 'política de privacidad'],
+    ['Avalie!', 'Rate the app!', '¡Valora la app!'],
+    ['Library', 'Library', 'Biblioteca'],
+    ['Afirmações', 'Affirmations', 'Afirmaciones'],
+    ['Cookbook', 'Recipes', 'Recetas'],
+    ['Livros', 'Books', 'Libros'],
+    ['Contador', 'Timer', 'Temporizador'],
+    ['Moodboard', 'Moodboard', 'Moodboard'],
+    ['Scripts', 'Scripts', 'Guiones'],
+    ['Calendar', 'Calendar', 'Calendario'],
+    ['Your Library', 'Your Library', 'Tu biblioteca'],
+    ['Tudo', 'All', 'Todo'],
+    ['Meditações', 'Meditations', 'Meditaciones'],
+    ['Ondas & Frequências', 'Waves & Frequencies', 'Ondas y frecuencias'],
+    ['Playlists', 'Playlists', 'Listas de reproducción'],
+    ['Importados', 'Imported', 'Importados'],
+    ['Tocar tudo', 'Play all', 'Reproducir todo'],
+    ['Recentes', 'Recent', 'Recientes'],
+    ['itens', 'items', 'elementos'],
+    ['minhas playlists', 'my playlists', 'mis listas'],
+    ['selecione as afirmações acima e monte uma sequência para ouvir em loop', 'select affirmations above to create a playlist and listen on repeat', 'selecciona afirmaciones arriba para crear una lista y escucharlas en bucle'],
+    ['nome da playlist', 'playlist name', 'nombre de la lista'],
+    ['afirmações selecionadas', 'selected affirmations', 'afirmaciones seleccionadas'],
+    ['salvar playlist', 'save playlist', 'guardar lista'],
+    ['repetir por', 'repeat for', 'repetir durante'],
+    ['minutos', 'minutes', 'minutos'],
+    ['dizer em voz alta', 'read aloud', 'leer en voz alta'],
+    ['voz', 'Voice', 'Voz'],
+    ['volume das afirmações', 'affirmation volume', 'volumen de las afirmaciones'],
+    ['capa da playlist', 'playlist cover', 'portada de la lista'],
+    ['escolher imagem', 'choose image', 'elegir imagen'],
+    ['capa padrão', 'default cover', 'portada predeterminada'],
+    ['escolha uma playlist para começar', 'choose a playlist to get started', 'elige una lista para empezar'],
+    ['parar reprodução', 'stop playback', 'detener reproducción'],
+    ['a estante', 'the bookshelf', 'la estantería'],
+    ['importar livro', 'import book', 'importar libro'],
+    ['thread do twitter', 'Twitter thread', 'hilo de Twitter'],
+    ['ler thread', 'read thread', 'leer hilo'],
+    ['timer para desligar o som suavemente', 'timer to gently turn off the sound', 'temporizador para apagar el sonido suavemente'],
+    ['ou escolha seu próprio tempo', 'or choose your own time', 'o elige tu propio tiempo'],
+    ['usar tempo', 'set time', 'establecer tiempo'],
+    ['som de chuva', 'rain sound', 'sonido de lluvia'],
+    ['escolha uma chuva pra tocar em loop', 'choose a rain sound to play on repeat', 'elige un sonido de lluvia para reproducir en bucle'],
+    ['sem chuva', 'no rain', 'sin lluvia'],
+    ['chuva suave', 'light rain', 'lluvia suave'],
+    ['na janela', 'at the window', 'en la ventana'],
+    ['chuva forte', 'heavy rain', 'lluvia fuerte'],
+    ['chuva com raios', 'rain with thunder', 'lluvia con truenos'],
+    ['volume da chuva', 'rain volume', 'volumen de la lluvia'],
+    ['Iniciar Contador', 'Start timer', 'Iniciar temporizador'],
+    ['Nova Playlist', 'New Playlist', 'Nueva lista'],
+    ['Nome da Playlist', 'Playlist name', 'Nombre de la lista'],
+    ['Cor de Destaque', 'Accent color', 'Color de acento'],
+    ['Capa da playlist', 'Playlist cover', 'Portada de la lista'],
+    ['Sons da Playlist', 'Playlist tracks', 'Pistas de la lista'],
+    ['sons selecionados', 'selected tracks', 'pistas seleccionadas'],
+    ['Cancelar', 'Cancel', 'Cancelar'],
+    ['Criar', 'Create', 'Crear'],
+    ['receita', 'recipe', 'receta'],
+    ['zerar marcações', 'clear checks', 'borrar marcas'],
+    ['ingredientes', 'ingredients', 'ingredientes'],
+    ['modo de preparo', 'instructions', 'preparación'],
+    ['editar receita', 'edit recipe', 'editar receta'],
+    ['apagar', 'delete', 'eliminar'],
+    ['Nova Receitinha', 'New Recipe', 'Nueva receta'],
+    ['Nome da Receita', 'Recipe name', 'Nombre de la receta'],
+    ['Etiqueta', 'Category', 'Categoría'],
+    ['Descrição', 'Description', 'Descripción'],
+    ['Ingredientes', 'Ingredients', 'Ingredientes'],
+    ['um por linha ‧ nome: quantidade', 'one per line · name: amount', 'uno por línea · nombre: cantidad'],
+    ['Modo de Preparo', 'Instructions', 'Preparación'],
+    ['um passo por linha', 'one step per line', 'un paso por línea'],
+    ['Foto da Receita', 'Recipe photo', 'Foto de la receta'],
+    ['opcional', 'optional', 'opcional'],
+    ['escolher foto', 'choose photo', 'elegir foto'],
+    ['remover', 'remove', 'quitar'],
+    ['restaurar original', 'restore original', 'restaurar original'],
+    ['Salvar Receitinha', 'Save recipe', 'Guardar receta'],
+    ['trazer pro moodboard', 'add to moodboard', 'añadir al moodboard'],
+    ['importar do pinterest', 'import from Pinterest', 'importar de Pinterest'],
+    ['criar pasta', 'create folder', 'crear carpeta'],
+    ['nova pasta', 'new folder', 'nueva carpeta'],
+    ['sincronizar pinterest', 'sync Pinterest', 'sincronizar Pinterest'],
+    ['pastas', 'folders', 'carpetas'],
+    ['nenhuma pasta oculta ainda', 'no hidden folders yet', 'todavía no hay carpetas ocultas'],
+    ['limpar busca', 'clear search', 'borrar búsqueda'],
+    ['buscar adesivo...', 'search stickers...', 'buscar pegatinas...'],
+    ['todos', 'all', 'todos'],
+    ['fofos', 'cute', 'tiernos'],
+    ['bichinhos', 'animals', 'animalitos'],
+    ['comidinhas', 'food', 'comiditas'],
+    ['natureza', 'nature', 'naturaleza'],
+    ['variados', 'miscellaneous', 'variados'],
+    ['meu calendário', 'my calendar', 'mi calendario'],
+    ['do seu jeitinho', 'make it yours', 'a tu manera'],
+    ['fundo', 'background', 'fondo'],
+    ['detalhe', 'detail', 'detalle'],
+    ['minha foto', 'my photo', 'mi foto'],
+    ['tirar foto', 'remove photo', 'quitar foto'],
+    ['quadradinhos', 'day tiles', 'cuadraditos'],
+    ['quadrado', 'square', 'cuadrado'],
+    ['linha', 'line', 'línea'],
+    ['número', 'number', 'número'],
+    ['letra', 'letter', 'letra'],
+    ['domingo vermelho', 'red Sundays', 'domingos en rojo'],
+    ['voltar ao padrão', 'restore defaults', 'restablecer valores'],
+    ['adesivos', 'stickers', 'pegatinas'],
+    ['colar no calendário', 'add to calendar', 'pegar en el calendario'],
+    ['tarefinhas do dia', 'daily tasks', 'tareas del día'],
+    ['cada linha vira uma tarefinha colorida no dia ⋆', 'each line becomes a colorful task for the day ⋆', 'cada línea se convierte en una tarea colorida del día ⋆'],
+    ['a carinha do dia ⋆', 'today’s mood ⋆', 'el ánimo del día ⋆'],
+    ['evento de vários dias ⋆', 'multi-day event ⋆', 'evento de varios días ⋆'],
+    ['escolher foto', 'choose photo', 'elegir foto'],
+    ['deixar pra lá', 'never mind', 'cancelar'],
+    ['guardar ♡', 'save ♡', 'guardar ♡'],
+    ['personalizar o calendário', 'customize calendar', 'personalizar calendario'],
+    ['adesivos do calendário', 'calendar stickers', 'pegatinas del calendario'],
+    ['diminuir calendário', 'zoom out', 'alejar calendario'],
+    ['aumentar calendário', 'zoom in', 'ampliar calendario'],
+    ['sem carinha', 'no mood', 'sin estado de ánimo'],
+    ['nenhuma fotinha ainda ⋆', 'no photo yet ⋆', 'todavía no hay foto ⋆'],
+    ['carregando adesivos...', 'loading stickers...', 'cargando pegatinas...'],
+    ['abrindo a gavetinha...', 'opening the sticker drawer...', 'abriendo el cajón de pegatinas...'],
+    ['meu script principal', 'my main script', 'mi guion principal'],
+    ['novo script', 'new script', 'nuevo guion'],
+    ['sem título', 'untitled', 'sin título'],
+    ['copiar texto', 'copy text', 'copiar texto'],
+    ['escreva ou cole seu script estilo notion aqui...', 'write or paste your Notion-style script here...', 'escribe o pega aquí tu guion estilo Notion...'],
+    ['aumentar tela', 'expand view', 'ampliar pantalla'],
+    ['esconder o cabeçalho e ampliar o script', 'hide the header and expand the script', 'ocultar el encabezado y ampliar el guion'],
+    ['voltar à visualização normal', 'return to normal view', 'volver a la vista normal'],
+    ['lembretes', 'reminders', 'recordatorios'],
+    ['aparência dos emojis', 'emoji appearance', 'apariencia de los emojis'],
+    ['escolha como eles aparecem no aplicativo', 'choose how they look in the app', 'elige cómo se ven en la aplicación'],
+    ['cores dos tópicos', 'section colors', 'colores de las secciones'],
+    ['escolha uma cor para cada área do aplicativo', 'choose a color for each area of the app', 'elige un color para cada sección de la aplicación'],
+    ['biblioteca', 'library', 'biblioteca'],
+    ['afirmações', 'affirmations', 'afirmaciones'],
+    ['receitas', 'recipes', 'recetas'],
+    ['livros', 'books', 'libros'],
+    ['chuva e contador', 'rain and timer', 'lluvia y temporizador'],
+    ['moodboard', 'moodboard', 'moodboard'],
+    ['scripts', 'scripts', 'guiones'],
+    ['calendário', 'calendar', 'calendario'],
+    ['nome do lembrete', 'reminder name', 'nombre del recordatorio'],
+    ['mensagem', 'message', 'mensaje'],
+    ['horário', 'time', 'hora'],
+    ['repetir em', 'repeat on', 'repetir los días'],
+    ['cancelar', 'cancel', 'cancelar'],
+    ['salvar lembrete', 'save reminder', 'guardar recordatorio'],
+    ['seus lembretes', 'your reminders', 'tus recordatorios'],
+    ['seus dados, sempre com você', 'your data, always with you', 'tus datos, siempre contigo'],
+    ['exportar backup', 'export backup', 'exportar copia de seguridad'],
+    ['importar backup', 'import backup', 'importar copia de seguridad'],
+    ['guarde o arquivo em um lugar seguro. importar um backup substitui os dados atuais.', 'keep the file somewhere safe. importing a backup replaces your current data.', 'guarda el archivo en un lugar seguro. importar una copia sustituye los datos actuales.'],
+    ['atualizar o app', 'update app', 'actualizar la app'],
+    ['voz padrão do aparelho', 'device default voice', 'voz predeterminada del dispositivo'],
+    ['a leitura em voz alta não está disponível neste navegador', 'read-aloud is not available in this browser', 'la lectura en voz alta no está disponible en este navegador'],
+    ['reprodução pausada', 'playback paused', 'reproducción pausada'],
+    ['sessão concluída · descanse no sentimento do desejo realizado', 'session complete · rest in the feeling of your wish fulfilled', 'sesión completada · descansa en la sensación de tu deseo cumplido'],
+    ['não consegui salvar essa cor. tente novamente', 'could not save this color. please try again', 'no se pudo guardar este color. inténtalo de nuevo'],
+    ['não consegui salvar essa preferência', 'could not save this preference', 'no se pudo guardar esta preferencia'],
+    ['não consegui salvar esse lembrete', 'could not save this reminder', 'no se pudo guardar este recordatorio'],
+    ['não consegui abrir essa foto', 'could not open this photo', 'no se pudo abrir esta foto'],
+    ['não consegui salvar a playlist. tente novamente', 'could not save the playlist. please try again', 'no se pudo guardar la lista. inténtalo de nuevo'],
+    ['playlist apagada', 'playlist deleted', 'lista eliminada'],
+    ['playlist criada ‧°', 'playlist created ‧°', 'lista creada ‧°'],
+    ['não consegui apagar a playlist. ela continua salva', 'could not delete the playlist. it is still saved', 'no se pudo eliminar la lista. sigue guardada'],
+    ['não consegui salvar as alterações dos scripts. faça um backup e libere espaço no aparelho', 'could not save script changes. back up your data and free up device storage', 'no se pudieron guardar los cambios del guion. haz una copia de seguridad y libera espacio en el dispositivo'],
+    ['dia guardado ♡', 'day saved ♡', 'día guardado ♡'],
+    ['dia limpinho ♡', 'day cleared ♡', 'día limpio ♡'],
+    ['evento guardado ♡', 'event saved ♡', 'evento guardado ♡'],
+    ['não consegui salvar o evento. tente novamente', 'could not save the event. please try again', 'no se pudo guardar el evento. inténtalo de nuevo'],
+    ['não consegui excluir o evento. ele continua salvo', 'could not delete the event. it is still saved', 'no se pudo eliminar el evento. sigue guardado'],
+    ['não consegui abrir Calendar', 'could not open Calendar', 'no se pudo abrir Calendar'],
+    ['recarregue a página. se continuar, me avise.', 'reload the page. if it continues, let me know.', 'recarga la página. si continúa, avísame.'],
+    ['marcações zeradas ‧°', 'checks cleared ‧°', 'marcas borradas ‧°'],
+    ['receita apagada', 'recipe deleted', 'receta eliminada'],
+    ['dá um nome pra receitinha primeiro', 'give your recipe a name first', 'ponle un nombre a la receta primero'],
+    ['escreve pelo menos um ingrediente', 'add at least one ingredient', 'escribe al menos un ingrediente'],
+    ['receitinha guardada ‧°', 'recipe saved ‧°', 'receta guardada ‧°'],
+    ['receitinha atualizada ‧°', 'recipe updated ‧°', 'receta actualizada ‧°'],
+    ['receitinha restaurada ‧°', 'recipe restored ‧°', 'receta restaurada ‧°'],
+    ['a capa precisa ter até 15 MB', 'the cover must be up to 15 MB', 'la portada debe pesar hasta 15 MB'],
+    ['não consegui atualizar essa capa', 'could not update this cover', 'no se pudo actualizar esta portada'],
+    ['importe um áudio ou crie uma playlist para começar', 'import audio or create a playlist to get started', 'importa un audio o crea una lista para empezar'],
+    ['importe alguns áudios antes de montar uma playlist', 'import some audio files before creating a playlist', 'importa algunos audios antes de crear una lista'],
+    ['escolha pelo menos um som', 'choose at least one track', 'elige al menos una pista'],
+    ['dá um nome pra playlist primeiro', 'give your playlist a name first', 'ponle un nombre a la lista primero'],
+    ['essa playlist ainda está vazia', 'this playlist is still empty', 'esta lista todavía está vacía'],
+    ['playlist ainda não tem sons', 'this playlist has no tracks yet', 'esta lista todavía no tiene pistas'],
+    ['adicionada à fila ♡', 'added to queue ♡', 'añadida a la cola ♡'],
+    ['áudio atualizado ‧°', 'audio updated ‧°', 'audio actualizado ‧°'],
+    ['áudio apagado', 'audio deleted', 'audio eliminado'],
+    ['voltou ao padrão', 'restored to default', 'restaurado al valor predeterminado'],
+    ['nenhum áudio encontrado', 'no audio found', 'no se encontró ningún audio'],
+    ['não consegui abrir essa pasta', 'could not open this folder', 'no se pudo abrir esta carpeta'],
+    ['nenhuma pasta encontrada', 'no folders found', 'no se encontraron carpetas'],
+    ['nenhum adesivo encontrado', 'no stickers found', 'no se encontraron pegatinas'],
+    ['não consegui salvar os adesivos. o armazenamento pode estar cheio.', 'could not save stickers. storage may be full.', 'no se pudieron guardar las pegatinas. puede que no haya espacio.'],
+    ['importar um epub, pdf ou txt pra ler no cantinho', 'import an EPUB, PDF, or TXT to read in your cozy corner', 'importa un EPUB, PDF o TXT para leer en tu rincón'],
+    ['sua estante está vazia', 'your bookshelf is empty', 'tu estantería está vacía'],
+    ['livro sem nome', 'untitled book', 'libro sin título'],
+    ['página anterior', 'previous page', 'página anterior'],
+    ['próxima página', 'next page', 'página siguiente'],
+    ['progresso de leitura', 'reading progress', 'progreso de lectura'],
+    ['índice', 'contents', 'índice'],
+    ['páginas marcadas', 'bookmarks', 'páginas marcadas'],
+    ['marcar texto', 'highlight text', 'marcar texto'],
+    ['marcar', 'highlight', 'marcar'],
+    ['criar mais uma cor', 'add another color', 'crear otro color'],
+    ['fechar painel', 'close panel', 'cerrar panel'],
+    ['buscar adesivo', 'search stickers', 'buscar pegatinas'],
+    ['mês anterior', 'previous month', 'mes anterior'],
+    ['próximo mês', 'next month', 'próximo mes'],
+    ['adicionar', 'add', 'añadir'],
+    ['até', 'until', 'hasta'],
+    ['foto do dia', 'photo of the day', 'foto del día'],
+    ['tirar', 'remove', 'quitar'],
+    ['na frente', 'bring forward', 'traer al frente'],
+    ['fundo do calendário', 'calendar background', 'fondo del calendario'],
+    ['estilo dos quadradinhos', 'day tile style', 'estilo de los cuadros'],
+    ['cor do evento', 'event color', 'color del evento'],
+    ['nome do evento', 'event name', 'nombre del evento'],
+    ['último dia do evento', 'last day of the event', 'último día del evento'],
+    ['buscar adesivo...', 'search stickers...', 'buscar pegatinas...'],
+    ['copiar texto', 'copy text', 'copiar texto'],
+    ['nenhum adesivo encontrado', 'no stickers found', 'no se encontraron pegatinas'],
+    ['beta disponível ‧ atualizar', 'beta available ‧ update', 'beta disponible ‧ actualizar'],
+    ['nova atualização encontrada!', 'new update found!', '¡nueva actualización disponible!'],
+    ['não consegui abrir as permissões do android', 'could not open Android permissions', 'no se pudieron abrir los permisos de Android'],
+    ['preparando...', 'preparing...', 'preparando...'],
+    ['backup pronto! escolha onde guardar ou enviar 𖹭', 'backup ready! choose where to save or send it 𖹭', '¡copia lista! elige dónde guardarla o enviarla 𖹭'],
+    ['download do backup iniciado 𖹭', 'backup download started 𖹭', 'descarga de la copia iniciada 𖹭'],
+    ['não consegui criar o backup', 'could not create the backup', 'no se pudo crear la copia de seguridad'],
+    ['lendo arquivo...', 'reading file...', 'leyendo archivo...']
+  ];
+
+  const translations = { 'pt-BR': {}, en: {}, es: {} };
+  entries.forEach(function (entry) {
+    translations['pt-BR'][entry[0]] = entry[0];
+    translations.en[entry[0]] = entry[1];
+    translations.es[entry[0]] = entry[2];
+    translations.en[entry[1]] = entry[1];
+    translations.es[entry[1]] = entry[2];
+    translations['pt-BR'][entry[1]] = entry[0];
+    translations['pt-BR'][entry[2]] = entry[0];
+    translations.en[entry[2]] = entry[1];
+    translations.es[entry[2]] = entry[2];
+  });
+
+  function language() {
+    const saved = SMA.readText(STORAGE_KEY, 'pt-BR');
+    return saved === 'en' || saved === 'es' ? saved : 'pt-BR';
+  }
+
+  function translateText(value, lang) {
+    const clean = value.trim();
+    if (!clean || !translations[lang][clean]) return value;
+    const translated = translations[lang][clean];
+    return value.replace(clean, translated);
+  }
+
+  function translateElement(element, lang) {
+    if (!element || element.nodeType !== 1) return;
+    if (element.matches('input, textarea, select, option, script, style, [contenteditable="true"], [data-no-translate]')) return;
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (node) {
+      const parent = node.parentElement;
+      if (!parent || parent.closest('input, textarea, select, option, script, style, [contenteditable="true"], [data-no-translate]')) return;
+      node.nodeValue = translateText(node.nodeValue, lang);
+    });
+    ['placeholder', 'title', 'aria-label'].forEach(function (attribute) {
+      if (!element.hasAttribute(attribute)) return;
+      const current = element.getAttribute(attribute);
+      const next = translateText(current, lang);
+      if (next !== current) element.setAttribute(attribute, next);
+    });
+  }
+
+  function apply(lang) {
+    const selected = lang === 'en' || lang === 'es' ? lang : 'pt-BR';
+    document.documentElement.lang = selected;
+    document.documentElement.dataset.language = selected;
+    translateElement(document.body, selected);
+    const date = document.getElementById('date-text');
+    if (date) {
+      const locale = selected === 'en' ? 'en-US' : selected === 'es' ? 'es-ES' : 'pt-BR';
+      const formatted = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+      date.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    }
+    const picker = document.getElementById('sma-language-select');
+    if (picker) picker.value = selected;
+    if (window.SMA && SMA.PersonalPlanner && typeof SMA.PersonalPlanner.refreshLanguage === 'function') SMA.PersonalPlanner.refreshLanguage();
+  }
+
+  function setLanguage(lang) {
+    const selected = lang === 'en' || lang === 'es' ? lang : 'pt-BR';
+    if (!SMA.writeText(STORAGE_KEY, selected)) {
+      SMA.toast('não consegui salvar essa preferência', 'error');
+      return;
+    }
+    apply(selected);
+  }
+
+  const observer = new MutationObserver(function (records) {
+    const lang = language();
+    records.forEach(function (record) {
+      record.addedNodes.forEach(function (node) {
+        if (node.nodeType === 3) {
+          const parent = node.parentElement;
+          if (parent && !parent.closest('input, textarea, select, option, script, style, [contenteditable="true"], [data-no-translate]')) {
+            node.nodeValue = translateText(node.nodeValue, lang);
+          }
+        } else if (node.nodeType === 1) {
+          translateElement(node, lang);
+        }
+      });
+    });
+  });
+
+  SMA.I18n = {
+    language: language,
+    setLanguage: setLanguage,
+    translate: function (value) { return translateText(String(value), language()); },
+    refresh: function () { apply(language()); }
+  };
+
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+  apply(language());
+})();
