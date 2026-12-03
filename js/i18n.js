@@ -2,6 +2,8 @@
   const SMA = window.SMA;
   const STORAGE_KEY = 'sma_language';
   const entries = [
+    ['idioma', 'Language', 'Idioma'],
+    ['tradução em versão beta; pode conter erros ou textos ainda não traduzidos.', 'Translation is in beta and may contain errors or untranslated text.', 'La traducción está en beta y puede contener errores o textos sin traducir.'],
     ['hoje', 'today', 'hoy'],
     ['política de privacidade', 'privacy policy', 'política de privacidad'],
     ['Avalie!', 'Rate the app!', '¡Valora la app!'],
