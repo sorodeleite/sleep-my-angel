@@ -623,6 +623,13 @@
       + '</div>';
   }
 
+  function spotifyEmbedUrl(raw) {
+    const value = String(raw || '').trim();
+    const match = value.match(/^https?:\\/\\/(?:open\\.)?spotify\\.com\\/(track|album|playlist|artist|episode|show)\\/([A-Za-z0-9]+)(?:[/?#]|$)/i);
+    if (!match) return '';
+    return 'https://open.spotify.com/embed/' + match[1].toLowerCase() + '/' + match[2];
+  }
+
   function cardHtml(card) {
     const style = 'left:' + Math.round(card.x) + 'px;top:' + Math.round(card.y) + 'px;width:' + Math.round(card.w) + 'px;height:' + Math.round(card.h) + 'px;z-index:' + (card.z || 1) + ';';
 
@@ -644,7 +651,7 @@
       + '<div class="sc-card-head" data-drag-handle="1">'
       + '  <span class="sc-card-dots" aria-hidden="true">⋮⋮</span>'
       + '  <div class="sc-card-tools">'
-      + (card.type === 'note' ? '<button type="button" data-card-act="tint" title="mudar cor">◐</button>' : '')
+      + (card.type !== 'sticker' ? '<button type="button" data-card-act="tint" title="mudar cor">◐</button>' : '')
       + (card.type === 'note' || card.type === 'todo' ? '<button type="button" data-card-act="copy" title="copiar">copiar</button>' : '')
       + '    <button type="button" data-card-act="delete" title="apagar">✕</button>'
       + '  </div>'
@@ -694,6 +701,16 @@
         + '  <input type="text" class="sc-media-cap" value="' + esc(card.caption || '') + '" placeholder="nome do vídeo...">'
         + '  <span class="sc-resize-handle" data-resize="1" title="redimensionar"></span>'
         + '</figure>';
+    }
+
+    if (card.type === 'spotify') {
+      const embedUrl = spotifyEmbedUrl(card.spotifyUrl);
+      if (!embedUrl) return '';
+      return '<article class="sc-card sc-spotify-card tint-' + esc(tint) + '" data-card-id="' + esc(card.id) + '" style="' + style + '">'
+        + header
+        + '  <div class="sc-spotify-frame"><iframe src="' + esc(embedUrl) + '" title="Spotify player" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>'
+        + '  <span class="sc-resize-handle" data-resize="1" title="redimensionar"></span>'
+        + '</article>';
     }
 
     if (card.type === 'audio') {
@@ -836,6 +853,7 @@
             + '          <button type="button" class="scripts-dock-btn" data-sc-act="add-photo">🖼️ foto</button>'
             + '          <button type="button" class="scripts-dock-btn" data-sc-act="add-video">🎬 vídeo</button>'
             + '          <button type="button" class="scripts-dock-btn" data-sc-act="add-audio">🎵 áudio</button>'
+            + '          <button type="button" class="scripts-dock-btn" data-sc-act="add-spotify">♫ Spotify</button>'
             + '          <button type="button" class="scripts-dock-btn is-accent" data-sc-act="toggle-stickers">🎀 adesivos</button>'
             + '          <button type="button" class="scripts-dock-btn" data-sc-act="paste">📋 colar</button>'
             + '        </div>'
@@ -1054,6 +1072,22 @@
         root.querySelector('#scripts-video-input')?.click();
       } else if (act === 'add-audio') {
         root.querySelector('#scripts-audio-input')?.click();
+      } else if (act === 'add-spotify') {
+        const link = window.prompt('cole o link de uma música, álbum ou playlist do Spotify:');
+        if (link !== null) {
+          const embedUrl = spotifyEmbedUrl(link);
+          if (!embedUrl) {
+            toast('esse link do Spotify não parece válido');
+          } else {
+            addCardToActive({
+              type: 'spotify',
+              spotifyUrl: link.trim(),
+              w: 360,
+              h: 210,
+              tint: 'cream'
+            });
+          }
+        }
       } else if (act === 'toggle-stickers') {
         stickerState.open = !stickerState.open;
         renderStickerDrawer();
