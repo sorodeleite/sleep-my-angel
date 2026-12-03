@@ -318,24 +318,28 @@
     }
   }
 
-  const persist = SMA.debounce(function () {
-    if (SMA.writeJSON) {
-      SMA.writeJSON(STORAGE_KEY, {
-        activePageId: state.activePageId,
-        sidebarOpen: state.sidebarOpen,
-        pages: state.pages
-      });
+  let storageWarningShown = false;
+
+  function persistState() {
+    if (!SMA.writeJSON) return false;
+    const saved = SMA.writeJSON(STORAGE_KEY, {
+      activePageId: state.activePageId,
+      sidebarOpen: state.sidebarOpen,
+      pages: state.pages
+    });
+    if (!saved && !storageWarningShown) {
+      storageWarningShown = true;
+      toast('não consegui salvar as alterações dos scripts. faça um backup e libere espaço no aparelho', 'error');
+    } else if (saved) {
+      storageWarningShown = false;
     }
-  }, 180);
+    return saved;
+  }
+
+  const persist = SMA.debounce(persistState, 180);
 
   function saveNow() {
-    if (SMA.writeJSON) {
-      SMA.writeJSON(STORAGE_KEY, {
-        activePageId: state.activePageId,
-        sidebarOpen: state.sidebarOpen,
-        pages: state.pages
-      });
-    }
+    return persistState();
   }
 
   function activePage() {
