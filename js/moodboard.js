@@ -2107,6 +2107,19 @@
       if (allPins && allPins.length) parsed.pins = allPins;
     }
 
+    if (parsed && parsed.pins.length && opts.full !== false && parsed.boardPath
+      && (!parsed.pinCount || parsed.pins.length < parsed.pinCount)) {
+      const collected = new Map(parsed.pins.map(function (pin) { return [pin.key, pin]; }));
+      const add = function (pins) {
+        pins.forEach(function (pin) {
+          if (pin && !collected.has(pin.key)) collected.set(pin.key, pin);
+        });
+      };
+      report('conferindo as próximas páginas da pasta…', null);
+      await crawlBoardPages(parsed, normalized, collected, add, report);
+      parsed.pins = Array.from(collected.values());
+    }
+
     if (!parsed || !parsed.pins.length) {
       if (normalized.short) {
         throw new Error('não achei uma pasta nesse link curto. no celular, abre a pasta no pinterest (não um pin) → ⋯ → compartilhar → copiar link, e cola aqui. o pin.it da pasta funciona.');
