@@ -959,34 +959,51 @@
     else delete state.reactions[key];
     if (state.draft.photo && state.draft.photo.src) state.photos[key] = state.draft.photo;
     else delete state.photos[key];
+    const previous = {
+      notes: Object.assign({}, state.notes),
+      reactions: Object.assign({}, state.reactions),
+      photos: Object.assign({}, state.photos)
+    };
     const savedNotes = saveObject(NOTE_KEY, state.notes);
     const savedReactions = saveObject(REACTION_KEY, state.reactions);
     const savedPhotos = saveObject(PHOTO_KEY, state.photos);
-    const saved = savedNotes && savedReactions && savedPhotos;
+    if (!savedNotes || !savedReactions || !savedPhotos) {
+      state.notes = previous.notes;
+      state.reactions = previous.reactions;
+      state.photos = previous.photos;
+      const restored = saveObject(NOTE_KEY, state.notes) &&
+        saveObject(REACTION_KEY, state.reactions) &&
+        saveObject(PHOTO_KEY, state.photos);
+      SMA.toast(restored ? 'não consegui guardar. as informações anteriores foram mantidas' : 'houve uma falha ao recuperar os dados. faça um backup antes de continuar', 'error');
+      return;
+    }
     closeDay();
     renderCalendar();
-    SMA.toast(saved ? 'dia guardado ♡' : 'não consegui guardar tudo. o armazenamento pode estar cheio.', saved ? undefined : 'error');
+    SMA.toast('dia guardado ♡');
   }
 
   function clearDay() {
     if (!state.draft) return;
     const key = state.draft.date;
     const previous = {
-      note: state.notes[key],
-      reaction: state.reactions[key],
-      photo: state.photos[key]
+      notes: Object.assign({}, state.notes),
+      reactions: Object.assign({}, state.reactions),
+      photos: Object.assign({}, state.photos)
     };
     delete state.notes[key];
     delete state.reactions[key];
     delete state.photos[key];
-    const saved = saveObject(NOTE_KEY, state.notes) &&
-      saveObject(REACTION_KEY, state.reactions) &&
-      saveObject(PHOTO_KEY, state.photos);
-    if (!saved) {
-      if (previous.note !== undefined) state.notes[key] = previous.note;
-      if (previous.reaction !== undefined) state.reactions[key] = previous.reaction;
-      if (previous.photo !== undefined) state.photos[key] = previous.photo;
-      SMA.toast('não consegui limpar esse dia. suas informações foram mantidas', 'error');
+    const savedNotes = saveObject(NOTE_KEY, state.notes);
+    const savedReactions = saveObject(REACTION_KEY, state.reactions);
+    const savedPhotos = saveObject(PHOTO_KEY, state.photos);
+    if (!savedNotes || !savedReactions || !savedPhotos) {
+      state.notes = previous.notes;
+      state.reactions = previous.reactions;
+      state.photos = previous.photos;
+      const restored = saveObject(NOTE_KEY, state.notes) &&
+        saveObject(REACTION_KEY, state.reactions) &&
+        saveObject(PHOTO_KEY, state.photos);
+      SMA.toast(restored ? 'não consegui limpar. as informações anteriores foram mantidas' : 'houve uma falha ao recuperar os dados. faça um backup antes de continuar', 'error');
       return;
     }
     closeDay();
