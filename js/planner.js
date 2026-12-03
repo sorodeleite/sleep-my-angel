@@ -198,8 +198,9 @@
         const current = String(state.notes[date] || '');
         state.notes[date] = current ? current + '\n' + text : text;
       });
-      saveObject(NOTE_KEY, state.notes);
-      try { localStorage.setItem(TASKS_MIGRATED_KEY, '1'); } catch (error) {  }
+      if (saveObject(NOTE_KEY, state.notes)) {
+        try { localStorage.setItem(TASKS_MIGRATED_KEY, '1'); } catch (error) {  }
+      }
     }
 
     if (Events && !localStorage.getItem(EVENTS_MIGRATED_KEY)) {
@@ -215,7 +216,7 @@
           });
           if (evento) list = Events.comEvento(list, evento);
         });
-        Events.guardar(localStorage, list);
+        if (!Events.guardar(localStorage, list)) return;
       }
       try { localStorage.setItem(EVENTS_MIGRATED_KEY, '1'); } catch (error) {  }
     }
@@ -528,7 +529,10 @@
     const deleteEvent = event.target.closest('[data-delete-event]');
     if (deleteEvent) {
       const id = deleteEvent.dataset.deleteEvent;
-      saveEvents(Events.semEvento(events(), id));
+      if (!saveEvents(Events.semEvento(events(), id))) {
+        SMA.toast('não consegui excluir o evento. ele continua salvo', 'error');
+        return;
+      }
       renderEventList();
       renderCalendar();
       return;
@@ -551,7 +555,10 @@
     if (end < state.draft.date) end = state.draft.date;
     const evento = Events.criar({ titulo: title, inicio: state.draft.date, fim: end, cor: state.eventColor });
     if (!evento) return;
-    saveEvents(Events.comEvento(events(), evento));
+    if (!saveEvents(Events.comEvento(events(), evento))) {
+      SMA.toast('não consegui salvar o evento. tente novamente', 'error');
+      return;
+    }
     root.querySelector('#cal-event-title').value = '';
     root.querySelector('#cal-event-end').value = state.draft.date;
     renderEventList();
@@ -964,12 +971,24 @@
   function clearDay() {
     if (!state.draft) return;
     const key = state.draft.date;
+    const previous = {
+      note: state.notes[key],
+      reaction: state.reactions[key],
+      photo: state.photos[key]
+    };
     delete state.notes[key];
     delete state.reactions[key];
     delete state.photos[key];
-    saveObject(NOTE_KEY, state.notes);
-    saveObject(REACTION_KEY, state.reactions);
-    saveObject(PHOTO_KEY, state.photos);
+    const saved = saveObject(NOTE_KEY, state.notes) &&
+      saveObject(REACTION_KEY, state.reactions) &&
+      saveObject(PHOTO_KEY, state.photos);
+    if (!saved) {
+      if (previous.note !== undefined) state.notes[key] = previous.note;
+      if (previous.reaction !== undefined) state.reactions[key] = previous.reaction;
+      if (previous.photo !== undefined) state.photos[key] = previous.photo;
+      SMA.toast('não consegui limpar esse dia. suas informações foram mantidas', 'error');
+      return;
+    }
     closeDay();
     renderCalendar();
     SMA.toast('dia limpinho ♡');
