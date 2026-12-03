@@ -1857,9 +1857,16 @@
       pin.remoteUrl = sourcePin.imageUrl || '';
       if (!pin.remoteUrl) return false;
     }
-    await SMA.moodStore.savePin(pin);
-    if (compressed) await SMA.moodStore.putImage(pin.id, compressed.blob);
-    return true;
+    try {
+      if (compressed) await SMA.moodStore.putImage(pin.id, compressed.blob);
+      await SMA.moodStore.savePin(pin);
+      return true;
+    } catch (error) {
+      if (compressed) {
+        try { await SMA.moodStore.removeImage(pin.id); } catch (cleanupError) { void cleanupError; }
+      }
+      throw error;
+    }
   }
 
   function pinterestBridge() {
@@ -2100,6 +2107,19 @@
       if (allPins && allPins.length) parsed.pins = allPins;
     }
 
+    if (parsed && parsed.pins.length && opts.full !== false && parsed.boardPath
+      && (!parsed.pinCount || parsed.pins.length < parsed.pinCount)) {
+      const collected = new Map(parsed.pins.map(function (pin) { return [pin.key, pin]; }));
+      const add = function (pins) {
+        pins.forEach(function (pin) {
+          if (pin && !collected.has(pin.key)) collected.set(pin.key, pin);
+        });
+      };
+      report('conferindo as próximas páginas da pasta…', null);
+      await crawlBoardPages(parsed, normalized, collected, add, report);
+      parsed.pins = Array.from(collected.values());
+    }
+
     if (!parsed || !parsed.pins.length) {
       if (normalized.short) {
         throw new Error('não achei uma pasta nesse link curto. no celular, abre a pasta no pinterest (não um pin) → ⋯ → compartilhar → copiar link, e cola aqui. o pin.it da pasta funciona.');
@@ -2195,6 +2215,7 @@
 
     let saved = 0;
     let remote = 0;
+    let failed = 0;
     let cursor = 0;
     const total = fresh.length;
     const workers = [];
@@ -2212,10 +2233,16 @@
             blob = null;
           }
           const folderId = folderForPin.get(sourcePin.key) || null;
-          const ok = await insertPinterestPin(board.id, folderId, sourcePin, blob, orderForPin.get(sourcePin.key) || 1);
-          if (ok) {
-            saved += 1;
-            if (!blob) remote += 1;
+          try {
+            const ok = await insertPinterestPin(board.id, folderId, sourcePin, blob, orderForPin.get(sourcePin.key) || 1);
+            if (ok) {
+              saved += 1;
+              if (!blob) remote += 1;
+            } else {
+              failed += 1;
+            }
+          } catch (error) {
+            failed += 1;
           }
           report('guardando ' + Math.min(cursor, total) + ' de ' + total + ' fotos…', total ? Math.min(cursor, total) / total : 1);
         }
@@ -2228,6 +2255,7 @@
       board: board,
       saved: saved,
       remote: remote,
+      failed: failed,
       total: parsed.pins.length,
       fresh: fresh.length,
       pinCount: parsed.pinCount || 0,
@@ -2256,7 +2284,10 @@
       if (result.saved) {
         let message = plural(result.saved, 'pin novo', 'pins novos') + ' ‧°✧';
         if (result.remote) message += ' (' + result.remote + ' só aparece com internet)';
+        if (result.failed) message += ' ‧ ' + result.failed + ' não puderam ser salvas';
         SMA.toast(message);
+      } else if (result.failed) {
+        SMA.toast(result.failed + ' fotos não puderam ser salvas ‧ tente novamente');
       } else {
         SMA.toast('essa pasta já tava em dia ‧ nenhum pin novo');
       }
@@ -2404,9 +2435,10 @@
   function imageFilesFrom(list) {
     return Array.prototype.slice.call(list || [])
       .filter(function (file) {
-        return file && (file.type.indexOf('image/') === 0 || /\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(file.name));
-      })
-      ;
+        const type = String(file && file.type || '');
+        const name = String(file && file.name || '');
+        return file && (type.indexOf('image/') === 0 || /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i.test(name));
+      });
   }
 
   function imageKey(file) {
@@ -2432,9 +2464,14 @@
       createdAt: now(),
       updatedAt: now()
     };
-    await SMA.moodStore.savePin(pin);
-    await SMA.moodStore.putImage(pin.id, compressed.blob);
-    return pin.id;
+    try {
+      await SMA.moodStore.putImage(pin.id, compressed.blob);
+      await SMA.moodStore.savePin(pin);
+      return pin.id;
+    } catch (error) {
+      try { await SMA.moodStore.removeImage(pin.id); } catch (cleanupError) { void cleanupError; }
+      throw error;
+    }
   }
 
   function chooseHeaderFromGallery(board) {
@@ -2501,14 +2538,24 @@
       .filter(function (pin) { return pin.boardId === boardId; })
       .map(function (pin) { return pin.key; }));
     let saved = 0;
+    let failed = 0;
+    let skipped = 0;
     for (let index = 0; index < images.length; index += 1) {
       const file = images[index];
       report('guardando ' + (index + 1) + ' de ' + images.length + ' imagens…', (index + 1) / images.length);
       const key = imageKey(file);
-      if (existing.has(key)) continue;
+      if (existing.has(key)) {
+        skipped += 1;
+        continue;
+      }
       existing.add(key);
       const title = SMA.fileNameTitle(file.name);
-      if (await saveLocalPin(boardId, folderId, file, key, title, Date.now() - index)) saved += 1;
+      try {
+        if (await saveLocalPin(boardId, folderId, file, key, title, Date.now() - index)) saved += 1;
+        else failed += 1;
+      } catch (error) {
+        failed += 1;
+      }
     }
 
     await touchBoard(boardId);
@@ -2517,7 +2564,7 @@
     if (importModalOpen()) setStatus('', '');
     closeImportModal();
     if (created) openBoard(boardId); else render();
-    SMA.toast(plural(saved, 'imagem guardada', 'imagens guardadas') + ' ✧');
+    SMA.toast(plural(saved, 'imagem guardada', 'imagens guardadas') + (failed ? ' ‧ ' + failed + ' não puderam ser salvas' : '') + (skipped ? ' ‧ ' + skipped + ' já estavam na pasta' : '') + ' ✧');
   }
 
   async function importFolder(files) {
@@ -2562,6 +2609,8 @@
       });
     }
     let saved = 0;
+    let failed = 0;
+    let skipped = 0;
 
     for (let index = 0; index < images.length; index += 1) {
       const file = images[index];
@@ -2579,10 +2628,18 @@
         parentId = folderCache.get(cacheKey);
       }
       const key = imageKey(file);
-      if (existing.has(key)) continue;
+      if (existing.has(key)) {
+        skipped += 1;
+        continue;
+      }
       existing.add(key);
       const title = SMA.fileNameTitle(file.name);
-      if (await saveLocalPin(boardId, parentId, file, key, title, Date.now() - index)) saved += 1;
+      try {
+        if (await saveLocalPin(boardId, parentId, file, key, title, Date.now() - index)) saved += 1;
+        else failed += 1;
+      } catch (error) {
+        failed += 1;
+      }
     }
 
     await touchBoard(boardId);
@@ -2596,7 +2653,7 @@
     } else {
       render();
     }
-    SMA.toast(plural(saved, 'imagem guardada', 'imagens guardadas') + ' ✧');
+    SMA.toast(plural(saved, 'imagem guardada', 'imagens guardadas') + (failed ? ' ‧ ' + failed + ' não puderam ser salvas' : '') + (skipped ? ' ‧ ' + skipped + ' já estavam na pasta' : '') + ' ✧');
   }
 
   async function compressImage(blob, limit) {
