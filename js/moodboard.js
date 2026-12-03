@@ -2286,6 +2286,8 @@
         if (result.remote) message += ' (' + result.remote + ' só aparece com internet)';
         if (result.failed) message += ' ‧ ' + result.failed + ' não puderam ser salvas';
         SMA.toast(message);
+      } else if (result.failed) {
+        SMA.toast(result.failed + ' fotos não puderam ser salvas ‧ tente novamente');
       } else {
         SMA.toast('essa pasta já tava em dia ‧ nenhum pin novo');
       }
