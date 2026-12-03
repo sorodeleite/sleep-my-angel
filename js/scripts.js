@@ -625,7 +625,7 @@
 
   function spotifyEmbedUrl(raw) {
     const value = String(raw || '').trim();
-    const match = value.match(/^https?:\\/\\/(?:open\\.)?spotify\\.com\\/(track|album|playlist|artist|episode|show)\\/([A-Za-z0-9]+)(?:[/?#]|$)/i);
+    const match = value.match(/^https?:\/\/(?:open\.)?spotify\.com\/(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)(?:[/?#]|$)/i);
     if (!match) return '';
     return 'https://open.spotify.com/embed/' + match[1].toLowerCase() + '/' + match[2];
   }
@@ -686,7 +686,7 @@
     }
 
     if (card.type === 'photo') {
-      return '<figure class="sc-card sc-media-card" data-card-id="' + esc(card.id) + '" style="' + style + '">'
+      return '<figure class="sc-card sc-media-card tint-' + esc(tint) + '" data-card-id="' + esc(card.id) + '" style="' + style + '">'
         + header
         + '  <div class="sc-media-box"><img class="sc-media-el" data-media-id="' + esc(card.mediaId || '') + '" src="' + esc(card.src || '') + '" alt="' + esc(card.caption || 'foto') + '" draggable="false"></div>'
         + '  <input type="text" class="sc-media-cap" value="' + esc(card.caption || '') + '" placeholder="legenda da foto...">'
@@ -695,7 +695,7 @@
     }
 
     if (card.type === 'video') {
-      return '<figure class="sc-card sc-media-card sc-video-card" data-card-id="' + esc(card.id) + '" style="' + style + '">'
+      return '<figure class="sc-card sc-media-card sc-video-card tint-' + esc(tint) + '" data-card-id="' + esc(card.id) + '" style="' + style + '">'
         + header
         + '  <div class="sc-media-box"><video class="sc-media-el" data-media-id="' + esc(card.mediaId || '') + '" controls playsinline preload="metadata"></video></div>'
         + '  <input type="text" class="sc-media-cap" value="' + esc(card.caption || '') + '" placeholder="nome do vídeo...">'
@@ -714,7 +714,7 @@
     }
 
     if (card.type === 'audio') {
-      return '<div class="sc-card sc-audio-card" data-card-id="' + esc(card.id) + '" style="' + style + '">'
+      return '<div class="sc-card sc-audio-card tint-' + esc(tint) + '" data-card-id="' + esc(card.id) + '" style="' + style + '">'
         + header
         + '  <div class="sc-audio-row"><span class="sc-audio-ico">🎵</span><input type="text" class="sc-media-cap" value="' + esc(card.caption || '') + '" placeholder="título do áudio..."></div>'
         + '  <audio class="sc-media-el" data-media-id="' + esc(card.mediaId || '') + '" controls preload="metadata"></audio>'
