@@ -50,6 +50,25 @@
 
   migrateLittlePlaceData();
 
+  function activeLocale() {
+    const language = SMA.I18n ? SMA.I18n.language() : 'pt-BR';
+    return language === 'en' ? 'en-US' : language === 'es' ? 'es-ES' : 'pt-BR';
+  }
+
+  function localizedMonths(style) {
+    const locale = activeLocale();
+    return Array.from({ length: 12 }, function (_, month) {
+      return new Intl.DateTimeFormat(locale, { month: style || 'long' }).format(new Date(2024, month, 1));
+    });
+  }
+
+  function localizedWeekdays() {
+    const locale = activeLocale();
+    return Array.from({ length: 7 }, function (_, day) {
+      return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2024, 0, day + 7));
+    });
+  }
+
   const state = {
     month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     selected: '',
@@ -231,7 +250,7 @@
   }
 
   function shell() {
-    const weekdays = WEEKDAYS.map(function (day) {
+    const weekdays = localizedWeekdays().map(function (day) {
       return '<span data-dia="' + day + '">' + day + '</span>';
     }).join('');
 
@@ -602,7 +621,7 @@
     const label = root.querySelector('#cal-month-title');
     if (!grid || !label) return;
     applyStyle();
-    label.textContent = MONTHS[state.month.getMonth()] + ' ' + state.month.getFullYear();
+    label.textContent = new Intl.DateTimeFormat(activeLocale(), { month: 'long', year: 'numeric' }).format(state.month);
 
     const year = state.month.getFullYear();
     const month = state.month.getMonth();
@@ -664,7 +683,7 @@
       }
 
       const tasks = noteLines(state.notes[key]);
-      const aria = day + ' de ' + MONTHS[date.getMonth()] + (tasks.length ? ': ' + tasks.join(', ') : '');
+      const aria = new Intl.DateTimeFormat(activeLocale(), { day: 'numeric', month: 'long' }).format(date) + (tasks.length ? ': ' + tasks.join(', ') : '');
       cell.setAttribute('aria-label', aria);
       grid.appendChild(cell);
       dates.push(key);
@@ -796,7 +815,7 @@
   function shortDate(key) {
     const date = parseDate(key);
     if (!date) return '';
-    return date.getDate() + ' ' + MONTHS[date.getMonth()].slice(0, 3);
+    return new Intl.DateTimeFormat(activeLocale(), { day: 'numeric', month: 'short' }).format(date);
   }
 
   function positionBars() {
@@ -850,7 +869,7 @@
       photo: photo && photo.src ? { src: photo.src, frente: Boolean(photo.frente) } : null
     };
     const modal = root.querySelector('#cal-day-modal');
-    modal.querySelector('#cal-day-date').textContent = date.toLocaleDateString('pt-BR', {
+    modal.querySelector('#cal-day-date').textContent = date.toLocaleDateString(activeLocale(), {
       weekday: 'long', day: 'numeric', month: 'long'
     });
     modal.querySelector('#cal-day-notes').value = state.draft.notes;
