@@ -121,9 +121,11 @@
       document.getElementById('reminders-modal').addEventListener('click', function (event) {
         const emojiButton = event.target.closest('[data-emoji-mode]');
         if (emojiButton) { setEmojiMode(emojiButton.dataset.emojiMode); return; }
-        const colorInput = event.target.closest('[data-topic-color-input]');
-        if (colorInput) { setTopicColor(colorInput.dataset.topicColorInput, colorInput.value); return; }
         if (event.target.id === 'reminders-modal') closeModal();
+      });
+      document.getElementById('reminders-modal').addEventListener('change', function (event) {
+        const colorInput = event.target.closest('[data-topic-color-input]');
+        if (colorInput) setTopicColor(colorInput.dataset.topicColorInput, colorInput.value);
       });
       document.getElementById('reminders-close').addEventListener('click', closeModal);
       document.getElementById('reminders-update-link').addEventListener('click', function () { closeModal(); if (SMA.Updater && typeof SMA.Updater.open === 'function') SMA.Updater.open(); });
@@ -275,6 +277,7 @@
   function init() {
     const profile = document.querySelector('.profile-info');
     if (!profile) return;
+    applyTopicColors();
     let button = document.getElementById('btn-reminders-settings');
     if (!button) {
       button = document.createElement('button');
@@ -296,6 +299,5 @@
   }
 
   applyEmojiMode(readEmojiMode());
-  applyTopicColors();
   SMA.Reminders = { init: init };
 })();
