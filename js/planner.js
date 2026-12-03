@@ -1468,5 +1468,19 @@
     }).join('') + more : '<p class="cal-st-empty">nenhum adesivo encontrado</p>';
   }
 
-  SMA.PersonalPlanner = { init: init };
+  SMA.PersonalPlanner = {
+    init: init,
+    refreshLanguage: function () {
+      if (!root) return;
+      renderCalendar();
+      renderEventList();
+      if (state.draft) {
+        renderDayPreview();
+        renderReactions();
+        renderEventColors();
+        renderDayPhoto();
+      }
+      if (state.stickerOpen) renderStickerDrawer();
+    }
+  };
 })();
