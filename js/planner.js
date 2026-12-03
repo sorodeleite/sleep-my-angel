@@ -952,6 +952,11 @@
   function saveDay() {
     if (!state.draft) return;
     const key = state.draft.date;
+    const previous = {
+      notes: Object.assign({}, state.notes),
+      reactions: Object.assign({}, state.reactions),
+      photos: Object.assign({}, state.photos)
+    };
     const text = root.querySelector('#cal-day-notes').value.trim();
     if (text) state.notes[key] = text;
     else delete state.notes[key];
@@ -959,11 +964,6 @@
     else delete state.reactions[key];
     if (state.draft.photo && state.draft.photo.src) state.photos[key] = state.draft.photo;
     else delete state.photos[key];
-    const previous = {
-      notes: Object.assign({}, state.notes),
-      reactions: Object.assign({}, state.reactions),
-      photos: Object.assign({}, state.photos)
-    };
     const savedNotes = saveObject(NOTE_KEY, state.notes);
     const savedReactions = saveObject(REACTION_KEY, state.reactions);
     const savedPhotos = saveObject(PHOTO_KEY, state.photos);
