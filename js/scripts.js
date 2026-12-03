@@ -171,17 +171,26 @@
     });
   }
 
-  async function getBlobUrl(id) {
-    if (!id) return '';
-    if (blobUrlCache.has(id)) return blobUrlCache.get(id);
+  async function getBlob(id) {
+    if (!id) return null;
     try {
       const db = await openDb();
-      const blob = await new Promise(function (resolve, reject) {
+      return await new Promise(function (resolve, reject) {
         const tx = db.transaction(STORE_NAME, 'readonly');
         const req = tx.objectStore(STORE_NAME).get(id);
         req.onsuccess = function () { resolve(req.result || null); };
         req.onerror = function () { reject(req.error); };
       });
+    } catch (error) {
+      return null;
+    }
+  }
+
+  async function getBlobUrl(id) {
+    if (!id) return '';
+    if (blobUrlCache.has(id)) return blobUrlCache.get(id);
+    try {
+      const blob = await getBlob(id);
       if (!blob) return '';
       const url = URL.createObjectURL(blob);
       blobUrlCache.set(id, url);
@@ -193,6 +202,10 @@
 
   async function deleteBlob(id) {
     if (!id) return;
+    const stillUsed = state.pages.some(function (page) {
+      return (page.cards || []).some(function (card) { return card.mediaId === id; });
+    });
+    if (stillUsed) return;
     const cached = blobUrlCache.get(id);
     if (cached) {
       URL.revokeObjectURL(cached);
@@ -393,21 +406,37 @@
     render();
   }
 
-  function duplicatePage(pageId) {
+  async function duplicatePage(pageId) {
     const src = state.pages.find(function (p) { return p.id === pageId; });
     if (!src) return;
     const copy = JSON.parse(JSON.stringify(src));
     copy.id = uid('page');
     copy.title = (copy.title || 'script') + ' (cópia)';
-    copy.cards = (copy.cards || []).map(function (c) {
-      c.id = uid('card');
-      return c;
-    });
+    let missingMedia = false;
+    for (const card of copy.cards || []) {
+      card.id = uid('card');
+      if (!card.mediaId) continue;
+      const originalMediaId = card.mediaId;
+      const blob = await getBlob(originalMediaId);
+      if (!blob) {
+        card.mediaId = '';
+        missingMedia = true;
+        continue;
+      }
+      const copiedMediaId = uid('media');
+      try {
+        await saveBlob(copiedMediaId, blob);
+        card.mediaId = copiedMediaId;
+      } catch (error) {
+        card.mediaId = '';
+        missingMedia = true;
+      }
+    }
     state.pages.push(copy);
     state.activePageId = copy.id;
     saveNow();
     render();
-    toast('página duplicada');
+    toast(missingMedia ? 'script copiado, mas uma mídia não pôde ser recuperada' : 'página duplicada com todas as mídias');
   }
 
   function removePage(pageId) {
@@ -416,12 +445,11 @@
       return;
     }
     const page = state.pages.find(function (p) { return p.id === pageId; });
-    if (page && Array.isArray(page.cards)) {
-      page.cards.forEach(function (c) {
-        if (c.mediaId) deleteBlob(c.mediaId);
-      });
-    }
+    const mediaIds = page && Array.isArray(page.cards)
+      ? page.cards.map(function (card) { return card.mediaId; }).filter(Boolean)
+      : [];
     state.pages = state.pages.filter(function (p) { return p.id !== pageId; });
+    mediaIds.forEach(function (mediaId) { deleteBlob(mediaId); });
     if (state.activePageId === pageId) {
       state.activePageId = state.pages[0].id;
     }
@@ -941,8 +969,9 @@
         if (!card) return;
         const action = cardAct.getAttribute('data-card-act');
         if (action === 'delete') {
-          if (card.mediaId) deleteBlob(card.mediaId);
+          const mediaId = card.mediaId;
           page.cards = page.cards.filter(function (c) { return c.id !== card.id; });
+          if (mediaId) deleteBlob(mediaId);
           saveNow();
           renderBoard();
         } else if (action === 'tint') {
