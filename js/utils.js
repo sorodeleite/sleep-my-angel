@@ -100,7 +100,9 @@
   }
 
   SMA.todayLabel = function () {
-    const formatted = new Intl.DateTimeFormat('pt-BR', {
+    const language = SMA.I18n ? SMA.I18n.language() : 'pt-BR';
+    const locale = language === 'en' ? 'en-US' : language === 'es' ? 'es-ES' : 'pt-BR';
+    const formatted = new Intl.DateTimeFormat(locale, {
       weekday: 'long',
       day: 'numeric',
       month: 'long'
