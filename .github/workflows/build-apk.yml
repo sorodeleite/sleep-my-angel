@@ -228,6 +228,9 @@ jobs:
             - restauração dos dados anteriores quando uma gravação parcial falha
             - avisos quando o armazenamento dos Scripts não consegue salvar alterações
             - limpeza de capas armazenadas quando playlists são removidas
+            - importação do moodboard mais resistente a falhas individuais ao salvar imagens
+            - busca de páginas adicionais do Pinterest mesmo quando a contagem de pins não é informada
+            - aviso claro sobre imagens que não puderam ser importadas
 
             continue fazendo backups regulares antes de testar versões beta.
           files: sleep-my-angel.apk
