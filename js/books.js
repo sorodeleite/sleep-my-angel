@@ -226,138 +226,102 @@
     badge.className = 'book-format';
     badge.textContent = formatLabel(book.format);
     cover.appendChild(badge);
-    const change = document.createElement('button');
-    change.type = 'button';
-    change.className = 'book-cover-btn';
-    change.textContent = '✎ capa';
-    change.title = 'escolher outra capa';
-    change.addEventListener('click', function (event) {
-      event.stopPropagation();
-      chooseCover(book.id);
-    });
-    cover.appendChild(change);
     return cover;
+  }
+
+  function assignBookShelf(book, shelfName) {
+    const record = Object.assign({}, metaOverrides[book.id] || {});
+    if (shelfName) record.shelf = shelfName; else delete record.shelf;
+    if (Object.keys(record).length) metaOverrides[book.id] = record; else delete metaOverrides[book.id];
+    persistBookMeta(); render();
+    SMA.toast(shelfName ? 'livro movido para ' + shelfName + ' ♡' : 'livro removido da estante ♡');
+  }
+
+  function createShelfForBook(book) {
+    const name = String(window.prompt('nome da nova estante') || '').trim().slice(0, 40);
+    if (!name) return;
+    let shelfName = bookShelves.find((item) => item.toLowerCase() === name.toLowerCase());
+    if (!shelfName) { shelfName = name; bookShelves.push(shelfName); SMA.writeJSON(BOOK_SHELVES_KEY, bookShelves); }
+    assignBookShelf(book, shelfName);
   }
 
   function bookCard(book) {
     const card = document.createElement('article');
-    card.className = 'book-card';
-    card.dataset.id = book.id;
-    card.appendChild(coverNode(book));
-    const info = document.createElement('div');
-    info.className = 'book-info';
-    const title = document.createElement('h4');
-    title.className = 'book-title';
-    title.textContent = book.title;
-    const author = document.createElement('p');
-    author.className = 'book-author';
+    card.className = 'book-card'; card.dataset.id = book.id; card.appendChild(coverNode(book));
+    const info = document.createElement('div'); info.className = 'book-info';
+    const title = document.createElement('h4'); title.className = 'book-title'; title.textContent = book.title;
+    const author = document.createElement('p'); author.className = 'book-author';
     author.textContent = book.author || (book.format === 'thread' ? 'thread do twitter' : 'autora desconhecida');
-    info.appendChild(title);
-    info.appendChild(author);
+    info.appendChild(title); info.appendChild(author);
 
     const marks = bookmarks[book.id] || [];
     if (marks.length) {
-      const marked = document.createElement('span');
-      marked.className = 'book-bookmark';
+      const marked = document.createElement('span'); marked.className = 'book-bookmark';
       marked.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1z"/></svg><span></span>';
       const label = marked.querySelector('span');
       if (label) label.textContent = marks.length + (marks.length === 1 ? ' página marcada' : ' páginas marcadas');
       info.appendChild(marked);
     }
-
     const entry = progress[book.id];
     const percent = entry && Number.isFinite(Number(entry.percent)) ? Number(entry.percent) : 0;
     if (percent > 0) {
-      const track = document.createElement('div');
-      track.className = 'book-progress';
-      const fill = document.createElement('span');
-      fill.style.width = SMA.clamp(percent, 0, 100) + '%';
-      track.appendChild(fill);
-      const label = document.createElement('span');
-      label.className = 'book-progress-label';
+      const track = document.createElement('div'); track.className = 'book-progress';
+      const fill = document.createElement('span'); fill.style.width = SMA.clamp(percent, 0, 100) + '%'; track.appendChild(fill);
+      const label = document.createElement('span'); label.className = 'book-progress-label';
       label.textContent = 'parou em ' + Math.round(percent) + '%';
-      info.appendChild(track);
-      info.appendChild(label);
+      info.appendChild(track); info.appendChild(label);
     }
 
-    const actions = document.createElement('div');
-    actions.className = 'book-actions';
-    const open = document.createElement('button');
-    open.type = 'button';
-    open.className = 'btn-secondary';
+    const actions = document.createElement('div'); actions.className = 'book-actions';
+    const open = document.createElement('button'); open.type = 'button'; open.className = 'btn-secondary';
     open.textContent = percent > 0 ? 'continuar' : 'ler';
-    open.addEventListener('click', function () { openBook(book); });
+    open.addEventListener('click', function (event) { event.stopPropagation(); openBook(book); });
     actions.appendChild(open);
-    const edit = document.createElement('button');
-    edit.type = 'button';
-    edit.className = 'action-btn book-edit';
-    edit.textContent = '✎';
-    edit.title = 'mudar nome e autor';
-    edit.setAttribute('aria-label', 'editar ' + book.title);
-    edit.addEventListener('click', function (event) {
-      event.stopPropagation();
-      openBookMetaEditor(book);
-    });
-    actions.appendChild(edit);
-    if (!book.builtin) {
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'action-btn book-remove';
-      remove.textContent = '×';
-      remove.title = 'remover da estante';
-      remove.addEventListener('click', function (event) {
-        event.stopPropagation();
-        removeBook(book);
-      });
-      actions.appendChild(remove);
-    }
-    const organization = document.createElement('div');
-    organization.className = 'book-organization';
-    const shelfSelect = document.createElement('select');
-    shelfSelect.className = 'form-input book-shelf-select';
-    shelfSelect.setAttribute('aria-label', 'estante do livro');
-    const noShelf = document.createElement('option');
-    noShelf.value = '';
-    noShelf.textContent = 'sem estante';
-    shelfSelect.appendChild(noShelf);
-    bookShelves.forEach(function (name) {
-      const option = document.createElement('option');
-      option.value = name;
-      option.textContent = name;
-      shelfSelect.appendChild(option);
+
+    const menuWrap = document.createElement('div'); menuWrap.className = 'book-menu-wrap';
+    const menuButton = document.createElement('button'); menuButton.type = 'button';
+    menuButton.className = 'action-btn book-menu-toggle'; menuButton.textContent = '⋯';
+    menuButton.title = 'mais opções'; menuButton.setAttribute('aria-label', 'mais opções para ' + book.title);
+    const menu = document.createElement('div'); menu.className = 'book-menu-panel'; menu.hidden = true;
+
+    const shelfLabel = document.createElement('label'); shelfLabel.className = 'book-menu-label';
+    shelfLabel.textContent = 'mover para estante';
+    const shelfSelect = document.createElement('select'); shelfSelect.className = 'form-input book-menu-select';
+    [['', 'sem estante']].concat(bookShelves.map((name) => [name, name])).forEach(function (entry) {
+      const option = document.createElement('option'); option.value = entry[0]; option.textContent = entry[1]; shelfSelect.appendChild(option);
     });
     shelfSelect.value = book.shelf || '';
-    shelfSelect.addEventListener('click', (event) => event.stopPropagation());
-    shelfSelect.addEventListener('change', function () {
-      metaOverrides[book.id] = Object.assign({}, metaOverrides[book.id] || {}, { shelf: shelfSelect.value });
-      SMA.writeJSON(BOOK_META_KEY, metaOverrides);
-      render();
+    shelfSelect.addEventListener('change', function () { assignBookShelf(book, shelfSelect.value); });
+    shelfLabel.appendChild(shelfSelect); menu.appendChild(shelfLabel);
+
+    const makeShelf = document.createElement('button'); makeShelf.type = 'button'; makeShelf.className = 'book-menu-item';
+    makeShelf.textContent = '+ nova estante'; makeShelf.addEventListener('click', function () { createShelfForBook(book); });
+    menu.appendChild(makeShelf);
+
+    const changeCover = document.createElement('button'); changeCover.type = 'button'; changeCover.className = 'book-menu-item';
+    changeCover.textContent = 'trocar capa'; changeCover.addEventListener('click', function () { menu.hidden = true; chooseCover(book.id); });
+    menu.appendChild(changeCover);
+
+    const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'book-menu-item';
+    edit.textContent = 'editar informações'; edit.addEventListener('click', function () { openBookMetaEditor(book); });
+    menu.appendChild(edit);
+
+    if (!book.builtin) {
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'book-menu-item danger';
+      remove.textContent = 'remover livro'; remove.addEventListener('click', function () { removeBook(book); });
+      menu.appendChild(remove);
+    }
+    menuButton.addEventListener('click', function (event) {
+      event.stopPropagation();
+      const willOpen = menu.hidden;
+      SMA.selectAll('.book-menu-panel').forEach(function (item) { item.hidden = true; });
+      menu.hidden = !willOpen;
     });
-    organization.appendChild(shelfSelect);
-    const zoom = document.createElement('input');
-    zoom.type = 'range';
-    zoom.min = '1';
-    zoom.max = '1.6';
-    zoom.step = '0.05';
-    zoom.value = String(book.coverZoom || 1);
-    zoom.className = 'book-cover-zoom';
-    zoom.title = 'ajustar enquadramento da capa';
-    zoom.setAttribute('aria-label', 'ajustar enquadramento da capa');
-    zoom.addEventListener('click', (event) => event.stopPropagation());
-    zoom.addEventListener('input', function () {
-      const image = card.querySelector('.book-cover img');
-      if (image) image.style.transform = 'scale(' + zoom.value + ')';
-    });
-    zoom.addEventListener('change', function () {
-      metaOverrides[book.id] = Object.assign({}, metaOverrides[book.id] || {}, { coverZoom: Number(zoom.value) });
-      SMA.writeJSON(BOOK_META_KEY, metaOverrides);
-    });
-    organization.appendChild(zoom);
-    info.appendChild(organization);
-    info.appendChild(actions);
-    card.appendChild(info);
+    menu.addEventListener('click', function (event) { event.stopPropagation(); });
+    menuWrap.appendChild(menuButton); menuWrap.appendChild(menu); actions.appendChild(menuWrap);
+    info.appendChild(actions); card.appendChild(info);
     card.addEventListener('click', function (event) {
-      if (event.target.closest('button')) return;
+      if (event.target.closest('button, select, label')) return;
       openBook(book);
     });
     return card;
@@ -373,65 +337,95 @@
   function render() {
     if (!root) return;
     root.textContent = '';
-    const toolbar = document.createElement('div');
-    toolbar.className = 'books-shelf-toolbar';
-    const selector = document.createElement('select');
-    selector.className = 'form-input';
+    const toolbar = document.createElement('div'); toolbar.className = 'books-shelf-toolbar';
+    const selector = document.createElement('select'); selector.className = 'form-input';
     selector.setAttribute('aria-label', 'filtrar estantes');
     [['all', 'todas as estantes'], ['', 'sem estante']].concat(bookShelves.map((name) => [name, name])).forEach(function (entry) {
-      const option = document.createElement('option');
-      option.value = entry[0];
-      option.textContent = entry[1];
-      selector.appendChild(option);
+      const option = document.createElement('option'); option.value = entry[0]; option.textContent = entry[1]; selector.appendChild(option);
     });
     selector.value = activeBookShelf;
-    selector.addEventListener('change', function () {
-      activeBookShelf = selector.value;
-      render();
-    });
-    toolbar.appendChild(selector);
-    const createShelf = document.createElement('button');
-    createShelf.type = 'button';
-    createShelf.className = 'btn-secondary';
-    createShelf.textContent = '+ nova estante';
-    createShelf.addEventListener('click', function () {
-      const name = window.prompt('nome da nova estante');
-      const clean = String(name || '').trim().slice(0, 40);
-      if (!clean) return;
-      if (!bookShelves.some((item) => item.toLowerCase() === clean.toLowerCase())) {
-        bookShelves.push(clean);
-        SMA.writeJSON(BOOK_SHELVES_KEY, bookShelves);
-      }
-      activeBookShelf = clean;
-      render();
-    });
-    toolbar.appendChild(createShelf);
-    root.appendChild(toolbar);
-    const shelf = document.createElement('div');
-    shelf.className = 'books-shelf';
+    selector.addEventListener('change', function () { activeBookShelf = selector.value; render(); });
+    toolbar.appendChild(selector); root.appendChild(toolbar);
+    const shelf = document.createElement('div'); shelf.className = 'books-shelf';
     const all = allBooks();
-    const list = activeBookShelf === 'all'
-      ? all
-      : all.filter((book) => (book.shelf || '') === activeBookShelf);
+    const list = activeBookShelf === 'all' ? all : all.filter((book) => (book.shelf || '') === activeBookShelf);
     if (list.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'empty-state books-empty';
+      const empty = document.createElement('div'); empty.className = 'empty-state books-empty';
       empty.innerHTML = '<div class="empty-icon">☾</div><p>sua estante está vazia</p><span>importe um epub, pdf ou txt pra ler no cantinho</span>';
       shelf.appendChild(empty);
     }
-    list.forEach(function (book) {
-      shelf.appendChild(bookCard(book));
-    });
+    list.forEach(function (book) { shelf.appendChild(bookCard(book)); });
     root.appendChild(shelf);
-    const hint = document.createElement('p');
-    hint.className = 'books-hint';
+    const hint = document.createElement('p'); hint.className = 'books-hint';
     hint.textContent = list.length + (list.length === 1 ? ' livrinho' : ' livrinhos') + ' ‧ toque na capa pra abrir';
     root.appendChild(hint);
   }
 
   function chooseCover(id) {
     coverTargetId = id;
-    el.coverInput?.click();
+    if (el.coverInput) { el.coverInput.value = ''; el.coverInput.click(); }
+  }
+
+  let pendingCropImage = null;
+  let cropZoom = 1;
+
+  function openCoverCrop(file) {
+    if (!file || !coverTargetId) return;
+    if (!file.type || !file.type.startsWith('image/')) { SMA.toast('escolha uma imagem para a capa'); return; }
+    if (file.size > 15 * 1024 * 1024) { SMA.toast('a imagem precisa ter até 15 MB'); return; }
+    const reader = new FileReader();
+    reader.onload = function () {
+      const image = new Image();
+      image.onload = function () {
+        pendingCropImage = image; cropZoom = 1;
+        const preview = SMA.select('#book-cover-crop-preview');
+        const slider = SMA.select('#book-cover-crop-zoom');
+        if (preview) { preview.src = String(reader.result || ''); preview.style.transform = 'scale(1)'; }
+        if (slider) slider.value = '1';
+        SMA.select('#modal-book-cover-crop')?.classList.add('open');
+      };
+      image.onerror = function () { SMA.toast('não consegui abrir essa imagem'); coverTargetId = null; };
+      image.src = String(reader.result || '');
+    };
+    reader.onerror = function () { SMA.toast('não consegui ler essa imagem'); coverTargetId = null; };
+    reader.readAsDataURL(file);
+  }
+
+  function updateCoverCropPreview(value) {
+    cropZoom = SMA.clamp(Number(value) || 1, 1, 3);
+    const preview = SMA.select('#book-cover-crop-preview');
+    if (preview) preview.style.transform = 'scale(' + cropZoom + ')';
+  }
+
+  function closeCoverCrop() {
+    SMA.select('#modal-book-cover-crop')?.classList.remove('open');
+    pendingCropImage = null; coverTargetId = null;
+  }
+
+  function saveCoverCrop() {
+    if (!pendingCropImage || !coverTargetId) return;
+    try {
+      const image = pendingCropImage, ratio = 2 / 3;
+      const imageRatio = image.naturalWidth / image.naturalHeight;
+      let sw = imageRatio > ratio ? image.naturalHeight * ratio : image.naturalWidth;
+      let sh = imageRatio > ratio ? image.naturalHeight : image.naturalWidth / ratio;
+      sw /= cropZoom; sh /= cropZoom;
+      const sx = (image.naturalWidth - sw) / 2, sy = (image.naturalHeight - sh) / 2;
+      const canvas = document.createElement('canvas'); canvas.width = 760; canvas.height = 1140;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('canvas indisponível');
+      ctx.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      coverOverrides[coverTargetId] = dataUrl;
+      const meta = Object.assign({}, metaOverrides[coverTargetId] || {});
+      delete meta.coverZoom;
+      if (Object.keys(meta).length) metaOverrides[coverTargetId] = meta; else delete metaOverrides[coverTargetId];
+      if (!SMA.writeJSON(COVER_KEY, coverOverrides)) throw new Error('não foi possível salvar');
+      persistBookMeta();
+      const imported = importedMeta.find(function (book) { return book.id === coverTargetId; });
+      if (imported) { imported.cover = dataUrl; persistImported(); }
+      closeCoverCrop(); render(); SMA.toast('capa atualizada ♡');
+    } catch (error) { SMA.toast('não consegui salvar essa capa'); }
   }
 
   function persistBookMeta() {
@@ -1884,7 +1878,16 @@
     el.coverInput.addEventListener('change', function (event) {
       const file = event.target.files && event.target.files[0];
       event.target.value = '';
-      applyCover(file);
+      openCoverCrop(file);
+    });
+    SMA.select('#book-cover-crop-zoom')?.addEventListener('input', function (event) { updateCoverCropPreview(event.target.value); });
+    SMA.select('#book-cover-crop-save')?.addEventListener('click', saveCoverCrop);
+    SMA.select('#book-cover-crop-cancel')?.addEventListener('click', closeCoverCrop);
+    SMA.select('#modal-book-cover-crop')?.addEventListener('click', function (event) {
+      if (event.target.id === 'modal-book-cover-crop') closeCoverCrop();
+    });
+    document.addEventListener('click', function (event) {
+      if (!event.target.closest('.book-menu-wrap')) SMA.selectAll('.book-menu-panel').forEach(function (item) { item.hidden = true; });
     });
 
     if (el.highlightClose) {
