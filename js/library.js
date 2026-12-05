@@ -687,13 +687,33 @@
       });
       card.appendChild(play);
 
+      if (!track.isPlaylist && track.category === 'meditacao') {
       if (!track.isPlaylist) {
+        const selectedForAvulsas = this.avulsas.includes(track.id);
+        const avulsaButton = document.createElement('button');
+        avulsaButton.type = 'button';
+        avulsaButton.className = 'card-queue-btn avulsa-toggle';
+        avulsaButton.textContent = selectedForAvulsas ? '− avulsas' : '+ avulsas';
+        avulsaButton.setAttribute('aria-label', selectedForAvulsas ? 'remover das avulsas' : 'adicionar às avulsas');
+        avulsaButton.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (this.avulsas.includes(track.id)) {
+            this.avulsas = this.avulsas.filter((id) => id !== track.id);
+          } else {
+            this.avulsas.push(track.id);
+          }
+          SMA.writeJSON(AVULSAS_KEY, this.avulsas);
+          this.render();
+          SMA.toast(this.avulsas.includes(track.id) ? 'adicionado às avulsas ♡' : 'removido das avulsas ♡');
+        });
+        card.appendChild(avulsaButton);
+      }
+
         const queueButton = document.createElement('button');
         queueButton.type = 'button';
         queueButton.className = 'card-queue-btn';
-        queueButton.textContent = '+';
-        queueButton.setAttribute('aria-label', 'adicionar ' + track.title + ' à fila');
-        queueButton.title = 'adicionar à fila';
+        queueButton.textContent = '+ fila';
+        queueButton.setAttribute('aria-label', 'adicionar ' + track.title + ' à fila de meditações');
         queueButton.addEventListener('click', function (event) {
           event.stopPropagation();
           self.player.addToQueue(track);
@@ -1004,8 +1024,6 @@
       const preview = SMA.select('#track-cover-preview');
       const label = SMA.select('#track-file-label');
       const resetButton = SMA.select('#btn-track-reset');
-      const avulsaInput = SMA.select('#track-avulsa-input');
-      if (avulsaInput) avulsaInput.checked = this.avulsas.includes(track.id);
       if (titleInput) titleInput.value = track.title;
       if (artistInput) artistInput.value = track.artist || '';
       if (preview) this.renderCoverPreview(track.cover || this.defaultCover(track.category, track.id), track.coverMediaType || 'image/jpeg');
@@ -1040,11 +1058,6 @@
       const artistInput = SMA.select('#track-artist-input');
       const title = titleInput ? titleInput.value.trim() : '';
       const artist = artistInput ? artistInput.value.trim() : track.artist || '';
-      const avulsaInput = SMA.select('#track-avulsa-input');
-      if (avulsaInput) {
-        this.avulsas = avulsaInput.checked ? Array.from(new Set(this.avulsas.concat(track.id))) : this.avulsas.filter((id) => id !== track.id);
-        SMA.writeJSON(AVULSAS_KEY, this.avulsas);
-      }
       const override = this.overrides[track.id] || {};
       if (title && title !== track.title) {
         track.title = title;

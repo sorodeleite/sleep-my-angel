@@ -760,10 +760,6 @@
           <input type="file" id="track-cover-input" accept="image/*,.gif" hidden>
           <input type="file" id="track-video-cover-input" accept="video/mp4,video/webm,video/quicktime" hidden>
         </div>
-        <label class="track-avulsa-setting" for="track-avulsa-input">
-          <input type="checkbox" id="track-avulsa-input">
-          <span>mostrar na tela inicial (Avulsas)</span>
-        </label>
         <div class="form-group">
           <label for="track-title-input">Nome do Áudio</label>
           <input type="text" id="track-title-input" class="form-input" maxlength="120">
@@ -901,20 +897,6 @@
     <input type="color" id="reader-color-input" hidden>
   </div>
 
-  <div class="modal-backdrop" id="modal-book-cover-crop">
-    <div class="modal-box book-cover-crop-modal" role="dialog" aria-modal="true" aria-labelledby="book-cover-crop-title">
-      <h3 class="modal-title" id="book-cover-crop-title">Ajustar capa</h3>
-      <p class="book-cover-crop-hint">Ajuste o zoom para enquadrar a imagem no formato do livro.</p>
-      <div class="book-cover-crop-frame"><img id="book-cover-crop-preview" alt="prévia da capa"></div>
-      <label class="book-cover-crop-slider" for="book-cover-crop-zoom">Zoom
-        <input type="range" id="book-cover-crop-zoom" min="1" max="3" step="0.05" value="1">
-      </label>
-      <div class="modal-buttons">
-        <button class="btn-secondary" id="book-cover-crop-cancel" type="button">Cancelar</button>
-        <button class="btn-primary" id="book-cover-crop-save" type="button">Usar esta capa</button>
-      </div>
-    </div>
-  </div>
   <input type="file" id="book-cover-input" accept="image/*" hidden>
 
   <div id="evaluation-overlay" class="evaluation-overlay" role="dialog" aria-modal="true" aria-label="avaliação do sleep my angel" hidden>
