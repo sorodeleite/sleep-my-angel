@@ -291,7 +291,30 @@
     ['backup pronto! escolha onde guardar ou enviar 𖹭', 'backup ready! choose where to save or send it 𖹭', '¡copia lista! elige dónde guardarla o enviarla 𖹭'],
     ['download do backup iniciado 𖹭', 'backup download started 𖹭', 'descarga de la copia iniciada 𖹭'],
     ['não consegui criar o backup', 'could not create the backup', 'no se pudo crear la copia de seguridad'],
-    ['lendo arquivo...', 'reading file...', 'leyendo archivo...']
+    ['lendo arquivo...', 'reading file...', 'leyendo archivo...'],
+    ['avulsas', 'Standalone', 'Sueltas'],
+    ['+ avulsas', '+ standalone', '+ sueltas'],
+    ['− avulsas', '− standalone', '− sueltas'],
+    ['adicionado às avulsas ♡', 'added to standalone ♡', 'añadido a sueltas ♡'],
+    ['removido das avulsas ♡', 'removed from standalone ♡', 'quitado de sueltas ♡'],
+    ['+ nova estante', '+ new shelf', '+ nueva estantería'],
+    ['todas as estantes', 'all shelves', 'todas las estanterías'],
+    ['sem estante', 'unshelved', 'sin estantería'],
+    ['Estante', 'Shelf', 'Estantería'],
+    ['ajustar enquadramento da capa', 'adjust cover framing', 'ajustar encuadre de portada'],
+    ['filtrar estantes', 'filter shelves', 'filtrar estanterías'],
+    ['nome da nova estante', 'new shelf name', 'nombre de la nueva estantería'],
+    ['criar estante', 'create shelf', 'crear estantería'],
+    ['sua estante está vazia', 'your bookshelf is empty', 'tu estantería está vacía'],
+    ['importe um epub, pdf ou txt pra ler no cantinho', 'import an epub, pdf or txt to read in your cozy corner', 'importa un epub, pdf o txt para leer en tu rincón'],
+    ['livrinho', 'little book', 'librito'],
+    ['livrinhos', 'little books', 'libritos'],
+    ['toque na capa pra abrir', 'tap a cover to open', 'toca la portada para abrir'],
+    ['capa atualizada ‧°', 'cover updated ‧°', 'portada actualizada ‧°'],
+    ['chuva com raios', 'rain with thunder', 'lluvia con truenos'],
+    ['Corvo Seco', 'Corvo Seco', 'Corvo Seco'],
+    ['avulsas', 'standalone', 'sueltas']
+
   ];
 
   const translations = { 'pt-BR': {}, en: {}, es: {} };

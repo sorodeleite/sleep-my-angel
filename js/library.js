@@ -53,6 +53,7 @@
     meditacao: 'assets/images/default_meditacao.jpg'
   };
   const OVERRIDES_KEY = 'sma_track_overrides';
+  const AVULSAS_KEY = 'sma_avulsas_track_ids';
   const CORVO_SECO = {
     id: 'corvo-seco',
     name: 'corvo seco',
@@ -64,6 +65,8 @@
       this.player = player;
       this.tracks = [];
       this.playlists = [];
+      this.avulsas = SMA.readJSON(AVULSAS_KEY, []);
+      if (!Array.isArray(this.avulsas)) this.avulsas = [];
       this.filter = 'all';
       this.search = '';
       this.activePlaylistId = null;
@@ -130,13 +133,8 @@
         playlist.builtin = true;
         playlist.name = playlist.name || CORVO_SECO.name;
         playlist.color = playlist.color || CORVO_SECO.color;
-        const known = new Set(playlist.trackIds.map(String));
-        meditationIds.forEach(function (id) {
-          if (!known.has(id)) {
-            playlist.trackIds.push(id);
-            known.add(id);
-          }
-        });
+        // Preserve the user's existing Corvo Seco selection. New tracks are
+        // intentionally not added automatically; they can be chosen for Avulsas.
       }
       this.persistPlaylists();
     }
@@ -545,16 +543,23 @@
           });
       }
 
-      const cards = this.filter === 'playlists'
-        ? this.playlistCards()
-        : this.playlistCards().concat(this.tracks);
+      let cards;
+      if (this.filter === 'all' || this.filter === 'playlists') {
+        // The opening library is a collection of folders/playlists, not a wall
+        // of every individual meditation and audio file.
+        cards = this.playlistCards();
+      } else if (this.filter === 'avulsas') {
+        cards = this.avulsas
+          .map((id) => this.tracks.find((track) => track.id === id))
+          .filter(Boolean);
+      } else {
+        cards = this.tracks.filter((track) => track.category === this.filter);
+      }
 
       return cards.filter((track) => {
-        const matchesFilter = this.filter === 'all'
-          || (this.filter === 'playlists' ? track.isPlaylist : track.category === this.filter);
         const haystack = (track.title + ' ' + (track.artist || '') + ' ' + (CATEGORY_LABELS[track.category] || '')).toLowerCase();
         const matchesSearch = !this.search || haystack.indexOf(this.search) !== -1;
-        return matchesFilter && matchesSearch;
+        return matchesSearch;
       });
     }
 
@@ -683,6 +688,27 @@
       card.appendChild(play);
 
       if (!track.isPlaylist && track.category === 'meditacao') {
+      if (!track.isPlaylist) {
+        const selectedForAvulsas = this.avulsas.includes(track.id);
+        const avulsaButton = document.createElement('button');
+        avulsaButton.type = 'button';
+        avulsaButton.className = 'card-queue-btn avulsa-toggle';
+        avulsaButton.textContent = selectedForAvulsas ? '− avulsas' : '+ avulsas';
+        avulsaButton.setAttribute('aria-label', selectedForAvulsas ? 'remover das avulsas' : 'adicionar às avulsas');
+        avulsaButton.addEventListener('click', (event) => {
+          event.stopPropagation();
+          if (this.avulsas.includes(track.id)) {
+            this.avulsas = this.avulsas.filter((id) => id !== track.id);
+          } else {
+            this.avulsas.push(track.id);
+          }
+          SMA.writeJSON(AVULSAS_KEY, this.avulsas);
+          this.render();
+          SMA.toast(this.avulsas.includes(track.id) ? 'adicionado às avulsas ♡' : 'removido das avulsas ♡');
+        });
+        card.appendChild(avulsaButton);
+      }
+
         const queueButton = document.createElement('button');
         queueButton.type = 'button';
         queueButton.className = 'card-queue-btn';

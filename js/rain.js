@@ -305,6 +305,7 @@
     constructor() {
       this.context = null;
       this.master = null;
+      this.thunderMaster = null;
       this.source = null;
       this.filter = null;
       this.preset = 'soft';
@@ -325,8 +326,16 @@
         this.master = this.context.createGain();
         this.master.gain.value = 0;
         this.master.connect(this.context.destination);
+        this.thunderMaster = this.context.createGain();
+        this.thunderMaster.gain.value = 0;
+        this.thunderMaster.connect(this.context.destination);
       }
-      if (this.context.state === 'suspended') this.context.resume();
+      if (!this.thunderMaster) {
+        this.thunderMaster = this.context.createGain();
+        this.thunderMaster.gain.value = 0;
+        this.thunderMaster.connect(this.context.destination);
+      }
+      if (this.context.state === 'suspended') this.context.resume().catch(function () {});
       return this.context;
     }
 
@@ -378,6 +387,12 @@
         Math.max(0.0001, this.level * settings.gain),
         context.currentTime + 2
       );
+      this.thunderMaster.gain.cancelScheduledValues(context.currentTime);
+      this.thunderMaster.gain.setValueAtTime(0.0001, context.currentTime);
+      this.thunderMaster.gain.linearRampToValueAtTime(
+        settings.thunder ? Math.max(0.35, this.level * 0.95) : 0.0001,
+        context.currentTime + 0.8
+      );
       source.start();
       this.source = source;
       this.filter = lowpass;
@@ -405,9 +420,9 @@
       const source = context.createBufferSource();
       const gain = context.createGain();
       source.buffer = buffer;
-      gain.gain.value = 0.62 + Math.random() * 0.16;
+      gain.gain.value = 0.9 + Math.random() * 0.1;
       source.connect(gain);
-      gain.connect(this.master);
+      gain.connect(this.thunderMaster || this.context.destination);
       const now = context.currentTime;
       source.start(now);
       source.stop(now + buffer.duration);
@@ -419,6 +434,10 @@
       clearTimeout(this.thunderTimer);
       this.thunderTimer = null;
       const now = this.context ? this.context.currentTime : 0;
+      if (this.thunderMaster && this.context) {
+        this.thunderMaster.gain.cancelScheduledValues(now);
+        this.thunderMaster.gain.setTargetAtTime(0, now, Math.max(0.05, (fade || 1) / 3));
+      }
       this.thunderSources.forEach((item) => {
         try { item.stop(now + Math.max(0.1, fade || 1)); } catch (error) {}
       });
@@ -441,6 +460,13 @@
       this.level = SMA.clamp(typeof level === 'number' ? level : 0, 0, 1);
       if (!this.context || !this.master || !this.source) return;
       const settings = PRESETS[this.preset] || PRESETS.soft;
+      if (this.thunderMaster) {
+        this.thunderMaster.gain.setTargetAtTime(
+          settings.thunder ? Math.max(0.35, this.level * 0.95) : 0.0001,
+          this.context.currentTime,
+          0.12
+        );
+      }
       const now = this.context.currentTime;
       this.master.gain.cancelScheduledValues(now);
       this.master.gain.setTargetAtTime(

@@ -3,6 +3,7 @@
   const META_KEY = 'sma_books';
   const COVER_KEY = 'sma_book_covers';
   const BOOK_META_KEY = 'sma_book_meta';
+  const BOOK_SHELVES_KEY = 'sma_book_shelves';
   const PROGRESS_KEY = 'sma_book_progress';
   const FONT_KEY = 'sma_reader_font';
   const THEME_KEY = 'sma_reader_theme';
@@ -17,6 +18,8 @@
   let importedMeta = [];
   let coverOverrides = {};
   let metaOverrides = {};
+  let bookShelves = [];
+  let activeBookShelf = 'all';
   let progress = {};
   let bookmarks = {};
   let highlights = {};
@@ -60,6 +63,9 @@
     if (!coverOverrides || typeof coverOverrides !== 'object' || Array.isArray(coverOverrides)) coverOverrides = {};
     metaOverrides = SMA.readJSON(BOOK_META_KEY, {});
     if (!metaOverrides || typeof metaOverrides !== 'object' || Array.isArray(metaOverrides)) metaOverrides = {};
+    bookShelves = SMA.readJSON(BOOK_SHELVES_KEY, []);
+    if (!Array.isArray(bookShelves)) bookShelves = [];
+    bookShelves = bookShelves.filter((name) => typeof name === 'string').map((name) => name.trim()).filter(Boolean);
     progress = SMA.readJSON(PROGRESS_KEY, {});
     if (!progress || typeof progress !== 'object' || Array.isArray(progress)) progress = {};
     bookmarks = readBookMap(BOOKMARKS_KEY);
@@ -186,6 +192,8 @@
       cover: coverOverrides[book.id] || book.cover,
       title: meta.title || book.title,
       author: meta.author != null ? meta.author : book.author,
+      shelf: meta.shelf || '',
+      coverZoom: Number.isFinite(Number(meta.coverZoom)) ? SMA.clamp(Number(meta.coverZoom), 1, 1.6) : 1,
       baseTitle: book.title,
       baseAuthor: book.author
     });
@@ -205,6 +213,8 @@
       image.src = book.cover;
       image.alt = 'capa de ' + book.title;
       image.loading = 'lazy';
+      image.style.transform = 'scale(' + (book.coverZoom || 1) + ')';
+      image.style.transformOrigin = 'center center';
       cover.appendChild(image);
     } else {
       const fallback = document.createElement('div');
@@ -301,6 +311,49 @@
       });
       actions.appendChild(remove);
     }
+    const organization = document.createElement('div');
+    organization.className = 'book-organization';
+    const shelfSelect = document.createElement('select');
+    shelfSelect.className = 'form-input book-shelf-select';
+    shelfSelect.setAttribute('aria-label', 'estante do livro');
+    const noShelf = document.createElement('option');
+    noShelf.value = '';
+    noShelf.textContent = 'sem estante';
+    shelfSelect.appendChild(noShelf);
+    bookShelves.forEach(function (name) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      shelfSelect.appendChild(option);
+    });
+    shelfSelect.value = book.shelf || '';
+    shelfSelect.addEventListener('click', (event) => event.stopPropagation());
+    shelfSelect.addEventListener('change', function () {
+      metaOverrides[book.id] = Object.assign({}, metaOverrides[book.id] || {}, { shelf: shelfSelect.value });
+      SMA.writeJSON(BOOK_META_KEY, metaOverrides);
+      render();
+    });
+    organization.appendChild(shelfSelect);
+    const zoom = document.createElement('input');
+    zoom.type = 'range';
+    zoom.min = '1';
+    zoom.max = '1.6';
+    zoom.step = '0.05';
+    zoom.value = String(book.coverZoom || 1);
+    zoom.className = 'book-cover-zoom';
+    zoom.title = 'ajustar enquadramento da capa';
+    zoom.setAttribute('aria-label', 'ajustar enquadramento da capa');
+    zoom.addEventListener('click', (event) => event.stopPropagation());
+    zoom.addEventListener('input', function () {
+      const image = card.querySelector('.book-cover img');
+      if (image) image.style.transform = 'scale(' + zoom.value + ')';
+    });
+    zoom.addEventListener('change', function () {
+      metaOverrides[book.id] = Object.assign({}, metaOverrides[book.id] || {}, { coverZoom: Number(zoom.value) });
+      SMA.writeJSON(BOOK_META_KEY, metaOverrides);
+    });
+    organization.appendChild(zoom);
+    info.appendChild(organization);
     info.appendChild(actions);
     card.appendChild(info);
     card.addEventListener('click', function (event) {
@@ -320,9 +373,46 @@
   function render() {
     if (!root) return;
     root.textContent = '';
+    const toolbar = document.createElement('div');
+    toolbar.className = 'books-shelf-toolbar';
+    const selector = document.createElement('select');
+    selector.className = 'form-input';
+    selector.setAttribute('aria-label', 'filtrar estantes');
+    [['all', 'todas as estantes'], ['', 'sem estante']].concat(bookShelves.map((name) => [name, name])).forEach(function (entry) {
+      const option = document.createElement('option');
+      option.value = entry[0];
+      option.textContent = entry[1];
+      selector.appendChild(option);
+    });
+    selector.value = activeBookShelf;
+    selector.addEventListener('change', function () {
+      activeBookShelf = selector.value;
+      render();
+    });
+    toolbar.appendChild(selector);
+    const createShelf = document.createElement('button');
+    createShelf.type = 'button';
+    createShelf.className = 'btn-secondary';
+    createShelf.textContent = '+ nova estante';
+    createShelf.addEventListener('click', function () {
+      const name = window.prompt('nome da nova estante');
+      const clean = String(name || '').trim().slice(0, 40);
+      if (!clean) return;
+      if (!bookShelves.some((item) => item.toLowerCase() === clean.toLowerCase())) {
+        bookShelves.push(clean);
+        SMA.writeJSON(BOOK_SHELVES_KEY, bookShelves);
+      }
+      activeBookShelf = clean;
+      render();
+    });
+    toolbar.appendChild(createShelf);
+    root.appendChild(toolbar);
     const shelf = document.createElement('div');
     shelf.className = 'books-shelf';
-    const list = allBooks();
+    const all = allBooks();
+    const list = activeBookShelf === 'all'
+      ? all
+      : all.filter((book) => (book.shelf || '') === activeBookShelf);
     if (list.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'empty-state books-empty';
@@ -362,6 +452,17 @@
     if (titleInput) titleInput.value = book.title || '';
     if (authorInput) authorInput.value = book.author || '';
     if (format) format.textContent = formatLabel(book.format);
+    const existingShelf = SMA.select('#book-shelf-input');
+    if (existingShelf) {
+      existingShelf.textContent = '';
+      [['', 'sem estante']].concat(bookShelves.map((name) => [name, name])).forEach(function (entry) {
+        const option = document.createElement('option');
+        option.value = entry[0];
+        option.textContent = entry[1];
+        existingShelf.appendChild(option);
+      });
+      existingShelf.value = book.shelf || '';
+    }
     if (preview) {
       if (book.cover) {
         preview.src = book.cover;
@@ -394,6 +495,7 @@
     if (!editingBook) return;
     const titleInput = SMA.select('#book-title-input');
     const authorInput = SMA.select('#book-author-input');
+    const shelfInput = SMA.select('#book-shelf-input');
     const title = titleInput ? titleInput.value.trim() : '';
     const author = authorInput ? authorInput.value.trim() : '';
     if (!title) {
@@ -403,9 +505,13 @@
     }
     const baseTitle = editingBook.baseTitle || editingBook.title || '';
     const baseAuthor = editingBook.baseAuthor != null ? editingBook.baseAuthor : (editingBook.author || '');
-    const record = {};
+    const record = Object.assign({}, metaOverrides[editingBook.id] || {});
     if (title !== baseTitle) record.title = title;
+    else delete record.title;
     if (author !== baseAuthor) record.author = author;
+    else delete record.author;
+    if (shelfInput && shelfInput.value) record.shelf = shelfInput.value;
+    else delete record.shelf;
     if (Object.keys(record).length) {
       metaOverrides[editingBook.id] = record;
     } else {
