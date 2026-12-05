@@ -216,19 +216,21 @@ jobs:
 
             **novidades desta versão**
 
-            - reforço do áudio dos trovões: canal de volume independente da chuva para que os relâmpagos sejam realmente audíveis
-            - biblioteca inicial mais organizada: a tela de entrada mostra as pastas e playlists, sem despejar todos os áudios avulsos
-            - nova coleção Avulsas: escolha individualmente quais meditações e áudios aparecem nela
-            - estantes personalizadas para organizar livros em pastas
-            - capas de livros personalizáveis com ajuste de zoom/enquadramento
-            - ampliação das traduções para português, inglês e espanhol em telas da biblioteca, livros, meditações e configurações
-            - manutenção das coleções Corvo Seco e das playlists existentes durante a atualização
+            - escolha entre português, inglês e espanhol nas configurações do coração; as traduções em inglês e espanhol estão em beta
+            - personalização independente das cores dos tópicos do aplicativo
+            - cartões do Spotify incorporados aos Scripts
+            - trovões mais perceptíveis na opção chuva com raios, sem substituir o áudio de chuva
+            - cores personalizáveis nos cartões dos Scripts
 
             **correções e estabilidade**
 
-            - áudio dos trovões separado do ganho principal da chuva para evitar que a mixagem esconda os efeitos
-            - preservação da seleção existente da pasta Corvo Seco; novas meditações não entram nela automaticamente
-            - armazenamento local das estantes, da organização dos livros e da seleção Avulsas
+            - proteção contra falhas ao salvar playlists, capas, afirmações, notas, eventos e dados do calendário
+            - restauração dos dados anteriores quando uma gravação parcial falha
+            - avisos quando o armazenamento dos Scripts não consegue salvar alterações
+            - limpeza de capas armazenadas quando playlists são removidas
+            - importação do moodboard mais resistente a falhas individuais ao salvar imagens
+            - busca de páginas adicionais do Pinterest mesmo quando a contagem de pins não é informada
+            - aviso claro sobre imagens que não puderam ser importadas
 
             continue fazendo backups regulares antes de testar versões beta.
           files: sleep-my-angel.apk

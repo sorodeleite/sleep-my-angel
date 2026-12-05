@@ -398,6 +398,10 @@
     document.documentElement.lang = selected;
     document.documentElement.dataset.language = selected;
     translateElement(document.body, selected);
+    document.querySelectorAll('select option').forEach(function (option) {
+      const next = translateText(option.textContent || '', selected);
+      if (next !== option.textContent) option.textContent = next;
+    });
     const date = document.getElementById('date-text');
     if (date) {
       const locale = selected === 'en' ? 'en-US' : selected === 'es' ? 'es-ES' : 'pt-BR';
@@ -428,7 +432,11 @@
             node.nodeValue = translateText(node.nodeValue, lang);
           }
         } else if (node.nodeType === 1) {
+          if (node.matches('option')) node.textContent = translateText(node.textContent || '', lang);
           translateElement(node, lang);
+          node.querySelectorAll && node.querySelectorAll('option').forEach(function (option) {
+            option.textContent = translateText(option.textContent || '', lang);
+          });
         }
       });
     });
