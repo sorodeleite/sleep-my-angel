@@ -216,6 +216,14 @@ jobs:
 
             **novidades desta versão**
 
+            **ajustes visuais**
+
+            - cartões das meditações sem botões sobrepostos: o botão de fila agora é apenas um “+” compacto, alinhado abaixo das informações
+            - opção de colocar ou retirar uma meditação/áudio da tela inicial Avulsas disponível dentro da edição pelo lápis
+            - livros com menu de três pontinhos abaixo de cada capa, reunindo organização por estante, criação de estantes, troca de capa, edição e remoção
+            - remoção dos seletores de estante e controles de zoom que ficavam permanentemente visíveis nos cartões dos livros
+            - nova etapa de enquadramento da capa após escolher uma imagem da galeria, com prévia e controle de zoom antes de salvar
+
             - reforço do áudio dos trovões: canal de volume independente da chuva para que os relâmpagos sejam realmente audíveis
             - biblioteca inicial mais organizada: a tela de entrada mostra as pastas e playlists, sem despejar todos os áudios avulsos
             - nova coleção Avulsas: escolha individualmente quais meditações e áudios aparecem nela
