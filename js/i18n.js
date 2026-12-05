@@ -291,7 +291,58 @@
     ['backup pronto! escolha onde guardar ou enviar 𖹭', 'backup ready! choose where to save or send it 𖹭', '¡copia lista! elige dónde guardarla o enviarla 𖹭'],
     ['download do backup iniciado 𖹭', 'backup download started 𖹭', 'descarga de la copia iniciada 𖹭'],
     ['não consegui criar o backup', 'could not create the backup', 'no se pudo crear la copia de seguridad'],
-    ['lendo arquivo...', 'reading file...', 'leyendo archivo...']
+    ['lendo arquivo...', 'reading file...', 'leyendo archivo...'],
+    ['Lei da Suposição & Edward Art', 'Law of Assumption & Edward Art', 'Ley de la Asunción y Edward Art'],
+    ['O sono é o momento sagrado onde a mente racional se rende à certeza do desejo já cumprido. Descanse sentindo que você já é.', 'Sleep is the sacred moment when the rational mind surrenders to the certainty of a fulfilled desire. Rest in the feeling that you already are.', 'El sueño es el momento sagrado en el que la mente racional se rinde a la certeza del deseo cumplido. Descansa sintiendo que ya eres.'],
+    ['Ouvir Afirmação', 'Listen to affirmation', 'Escuchar afirmación'],
+    ['Próxima Afirmação', 'Next affirmation', 'Siguiente afirmación'],
+    ['0 afirmações selecionadas', '0 affirmations selected', '0 afirmaciones seleccionadas'],
+    ['epub, pdf, txt e threads do twitter ‧ leitura sem distração, com cheirinho de kindle', 'epub, pdf, txt and Twitter threads ‧ distraction-free reading with a Kindle feel', 'epub, pdf, txt e hilos de Twitter ‧ lectura sin distracciones, al estilo Kindle'],
+    ['cola o link e lê sem anúncios, sem distração, guardadinho offline', 'paste the link and read ad-free, distraction-free, saved offline', 'pega el enlace y lee sin anuncios ni distracciones, guardado sin conexión'],
+    ['puxa uma pasta pública do pinterest, uma pasta do computador ou só algumas imagens.', 'import a public Pinterest board, a computer folder or just a few images.', 'importa un tablero público de Pinterest, una carpeta del ordenador o solo algunas imágenes.'],
+    ['abre a pasta no pinterest (não um pin) → ⋯ → compartilhar → copiar link. pode colar o link completo, o', 'open the board on Pinterest (not an individual pin) → ⋯ → share → copy link. You can paste the full link, the', 'abre el tablero en Pinterest (no un pin) → ⋯ → compartir → copiar enlace. Puedes pegar el enlace completo, el'],
+    ['da pasta ou até o textinho do compartilhamento — eu acho o link no meio.', 'board link or even the share text — I will find the link in it.', 'del tablero o incluso el texto compartido: encontraré el enlace.'],
+    ['no navegador o pinterest às vezes bloqueia ou limita a 25 pins; no app do computador vem todos e dá pra conectar sua conta.', 'in a browser, Pinterest may block or limit imports to 25 pins; the desktop app can import all pins and connect your account.', 'en el navegador, Pinterest a veces bloquea o limita la importación a 25 pines; la app de escritorio puede importar todos y conectar tu cuenta.'],
+    ['dá pra escolher várias de uma vez', 'you can select several at once', 'puedes seleccionar varias a la vez'],
+    ['atualizações beta', 'beta updates', 'actualizaciones beta'],
+    ['canal beta público 𖹭', 'public beta channel 𖹭', 'canal beta público 𖹭'],
+    ['acompanhe as novidades, correções e versões de teste do Sleep My Angel. atualize por cima, sem desinstalar.', 'follow Sleep My Angel news, fixes and test versions. Install updates over your current app without uninstalling.', 'sigue las novedades, correcciones y versiones de prueba de Sleep My Angel. Actualiza sin desinstalar.'],
+    ['toque em verificar pra procurar uma versão nova.', 'tap check to look for a new version.', 'toca en comprobar para buscar una nueva versión.'],
+    ['baixar atualização', 'download update', 'descargar actualización'],
+    ['o nome e o autor aparecem na estante e no leitor. as suas anotações e o progresso continuam salvos.', 'the title and author appear on the bookshelf and in the reader. Your notes and reading progress stay saved.', 'el título y el autor aparecen en la estantería y en el lector. Tus notas y el progreso siguen guardados.'],
+    ['Editar Áudio', 'Edit audio', 'Editar audio'],
+    ['▣ usar vídeo', '▣ use video', '▣ usar vídeo'],
+    ['use uma imagem, adesivo, GIF animado ou vídeo curtinho. a mídia fica salva no seu aparelho.', 'use an image, sticker, animated GIF or short video. The media is saved on your device.', 'usa una imagen, pegatina, GIF animado o vídeo corto. El contenido se guarda en tu dispositivo.'],
+    ['Nome do Áudio', 'Audio name', 'Nombre del audio'],
+    ['áudio do app', 'app audio', 'audio de la app'],
+    ['↻ trocar áudio', '↻ replace audio', '↻ cambiar audio'],
+    ['Restaurar padrão', 'Restore default', 'Restaurar predeterminado'],
+    ['Nova Afirmação da Suposição', 'New Law of Assumption affirmation', 'Nueva afirmación de la Ley de la Asunción'],
+    ['Afirmação / Sentimento', 'Affirmation / Feeling', 'Afirmación / Sentimiento'],
+    ['é só tocar em “enviar avaliação”. se der algum problema, use o e-mail ou copie as respostas e mande pra kauancosta507@gmail.com.', 'just tap “submit review”. If something goes wrong, use email or copy your answers and send them to kauancosta507@gmail.com.', 'solo toca en “enviar opinión”. Si ocurre algún problema, usa el correo o copia tus respuestas y envíalas a kauancosta507@gmail.com.'],
+    ['avulsas', 'Standalone', 'Sueltas'],
+    ['+ avulsas', '+ standalone', '+ sueltas'],
+    ['− avulsas', '− standalone', '− sueltas'],
+    ['adicionado às avulsas ♡', 'added to standalone ♡', 'añadido a sueltas ♡'],
+    ['removido das avulsas ♡', 'removed from standalone ♡', 'quitado de sueltas ♡'],
+    ['+ nova estante', '+ new shelf', '+ nueva estantería'],
+    ['todas as estantes', 'all shelves', 'todas las estanterías'],
+    ['sem estante', 'unshelved', 'sin estantería'],
+    ['Estante', 'Shelf', 'Estantería'],
+    ['ajustar enquadramento da capa', 'adjust cover framing', 'ajustar encuadre de portada'],
+    ['filtrar estantes', 'filter shelves', 'filtrar estanterías'],
+    ['nome da nova estante', 'new shelf name', 'nombre de la nueva estantería'],
+    ['criar estante', 'create shelf', 'crear estantería'],
+    ['sua estante está vazia', 'your bookshelf is empty', 'tu estantería está vacía'],
+    ['importe um epub, pdf ou txt pra ler no cantinho', 'import an epub, pdf or txt to read in your cozy corner', 'importa un epub, pdf o txt para leer en tu rincón'],
+    ['livrinho', 'little book', 'librito'],
+    ['livrinhos', 'little books', 'libritos'],
+    ['toque na capa pra abrir', 'tap a cover to open', 'toca la portada para abrir'],
+    ['capa atualizada ‧°', 'cover updated ‧°', 'portada actualizada ‧°'],
+    ['chuva com raios', 'rain with thunder', 'lluvia con truenos'],
+    ['Corvo Seco', 'Corvo Seco', 'Corvo Seco'],
+    ['avulsas', 'standalone', 'sueltas']
+
   ];
 
   const translations = { 'pt-BR': {}, en: {}, es: {} };
@@ -347,6 +398,10 @@
     document.documentElement.lang = selected;
     document.documentElement.dataset.language = selected;
     translateElement(document.body, selected);
+    document.querySelectorAll('select option').forEach(function (option) {
+      const next = translateText(option.textContent || '', selected);
+      if (next !== option.textContent) option.textContent = next;
+    });
     const date = document.getElementById('date-text');
     if (date) {
       const locale = selected === 'en' ? 'en-US' : selected === 'es' ? 'es-ES' : 'pt-BR';
@@ -377,7 +432,11 @@
             node.nodeValue = translateText(node.nodeValue, lang);
           }
         } else if (node.nodeType === 1) {
+          if (node.matches('option')) node.textContent = translateText(node.textContent || '', lang);
           translateElement(node, lang);
+          node.querySelectorAll && node.querySelectorAll('option').forEach(function (option) {
+            option.textContent = translateText(option.textContent || '', lang);
+          });
         }
       });
     });
