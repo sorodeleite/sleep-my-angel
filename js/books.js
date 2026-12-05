@@ -315,10 +315,28 @@
       event.stopPropagation();
       const willOpen = menu.hidden;
       SMA.selectAll('.book-menu-panel').forEach(function (item) { item.hidden = true; });
-      menu.hidden = !willOpen;
+      if (!willOpen) return;
+      if (menu.parentElement !== document.body) document.body.appendChild(menu);
+      menu.hidden = false;
+      const anchor = menuButton.getBoundingClientRect();
+      const margin = 12;
+      const width = Math.min(240, window.innerWidth - margin * 2);
+      menu.style.width = width + 'px';
+      menu.style.maxHeight = Math.max(120, window.innerHeight - margin * 2) + 'px';
+      const left = Math.max(margin, Math.min(anchor.right - width, window.innerWidth - width - margin));
+      const menuHeight = menu.getBoundingClientRect().height;
+      const below = window.innerHeight - anchor.bottom - margin;
+      const top = below >= menuHeight + 8
+        ? anchor.bottom + 8
+        : Math.max(margin, anchor.top - menuHeight - 8);
+      menu.style.left = left + 'px';
+      menu.style.top = Math.min(top, window.innerHeight - menuHeight - margin) + 'px';
     });
     menu.addEventListener('click', function (event) { event.stopPropagation(); });
-    menuWrap.appendChild(menuButton); menuWrap.appendChild(menu); actions.appendChild(menuWrap);
+    document.addEventListener('click', function (event) {
+      if (!menu.contains(event.target) && !menuButton.contains(event.target)) menu.hidden = true;
+    });
+    menuWrap.appendChild(menuButton); actions.appendChild(menuWrap);
     info.appendChild(actions); card.appendChild(info);
     card.addEventListener('click', function (event) {
       if (event.target.closest('button, select, label')) return;
@@ -336,6 +354,10 @@
 
   function render() {
     if (!root) return;
+    SMA.selectAll('.book-menu-panel').forEach(function (item) {
+      item.hidden = true;
+      if (item.parentElement === document.body) item.remove();
+    });
     root.textContent = '';
     const toolbar = document.createElement('div'); toolbar.className = 'books-shelf-toolbar';
     const selector = document.createElement('select'); selector.className = 'form-input';

@@ -216,6 +216,13 @@ jobs:
 
             **novidades desta versão**
 
+            **correção visual da biblioteca de livros**
+
+            - menu de três pontinhos agora abre sobre a tela, sem ser cortado pela grade nem ficar atrás dos livros vizinhos
+            - posicionamento automático do menu para aproveitar o espaço disponível acima ou abaixo do botão
+            - largura e altura adaptadas à tela, com rolagem interna quando necessário
+            - menu fecha ao tocar fora dele e é limpo corretamente ao atualizar a estante
+
             **ajustes visuais**
 
             - cartões das meditações sem botões sobrepostos: o botão de fila agora é apenas um “+” compacto, alinhado abaixo das informações

@@ -3101,7 +3101,7 @@ body {
 .book-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:9px; }
 .book-menu-wrap { position:relative; margin-left:auto; }
 .book-menu-toggle { width:32px; height:30px; border:1px solid var(--border-color); border-radius:999px; background:rgba(255,255,255,.92); color:var(--text-muted); font-size:19px; line-height:1; cursor:pointer; }
-.book-menu-panel { position:absolute; z-index:20; right:0; bottom:calc(100% + 7px); width:min(210px,72vw); padding:9px; display:grid; gap:5px; border:1px solid var(--border-color); border-radius:13px; background:var(--bg-card,#fff); box-shadow:0 10px 28px rgba(40,32,36,.15); }
+.book-menu-panel { position:fixed; z-index:99999; right:auto; bottom:auto; width:min(240px,calc(100vw - 24px)); max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px); overflow-y:auto; overscroll-behavior:contain; padding:9px; display:grid; gap:5px; border:1px solid var(--border-color); border-radius:13px; background:var(--bg-card,#fff); box-shadow:0 10px 28px rgba(40,32,36,.18); }
 .book-menu-panel[hidden] { display:none; }
 .book-menu-label { display:grid; gap:5px; padding:4px 3px; color:var(--text-muted); font-size:10px; }
 .book-menu-select { min-height:34px; font-size:11px; }
