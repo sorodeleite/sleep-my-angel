@@ -1986,6 +1986,10 @@ body {
   opacity: 1;
 }
 
+.music-card.is-playlist .card-edit.playlist-manage {
+  right: 82px;
+}
+
 .card-edit:hover {
   color: var(--accent-pink-text);
 }
