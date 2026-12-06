@@ -136,6 +136,72 @@
         'Decore como preferir.'
       ]
     }
+
+    {
+      id: 'cheesecake-morango-potinho', title: 'cheesecake de morango no potinho', tag: 'doce',
+      intro: 'camadas delicadas de biscoito, creme de cheesecake e geleia de morango fresquinha.',
+      image: 'assets/recips/cheesecake-morango.webp', caption: 'cheesecake de morango ‧ cremoso & fresquinho',
+      ingredients: ['biscoito maisena: 150 g','manteiga derretida: 50 g','cream cheese: 200 g','leite condensado: 1/2 lata (aprox. 195 g)','creme de leite: 100 ml','essência de baunilha: 1 colher de chá','morangos: 150 g','açúcar: 3 colheres de sopa'],
+      steps: ['Triture os biscoitos até formar uma farofinha e misture com a manteiga derretida.','Divida a farofinha entre 4 potinhos e pressione levemente para formar a base.','Bata o cream cheese, o leite condensado, o creme de leite e a baunilha até obter um creme liso.','Pique os morangos e leve ao fogo com o açúcar, mexendo até formar uma geleia. Deixe esfriar completamente.','Distribua o creme sobre a base de biscoito e finalize com a geleia fria.','Leve à geladeira por pelo menos 3 horas antes de servir.'],
+      translations: {
+        en: {title:'Strawberry cheesecake jars',tag:'dessert',intro:'Delicate layers of biscuit crumbs, creamy cheesecake filling and fresh strawberry jam.',caption:'strawberry cheesecake ‧ creamy & fresh',ingredients:['digestive biscuits: 150 g','melted butter: 50 g','cream cheese: 200 g','sweetened condensed milk: 1/2 can (about 195 g)','heavy cream: 100 ml','vanilla extract: 1 tsp','strawberries: 150 g','sugar: 3 tbsp'],steps:['Crush the biscuits into fine crumbs and mix with the melted butter.','Divide the crumbs between 4 jars and press gently to make the bases.','Beat the cream cheese, condensed milk, cream and vanilla until smooth.','Chop the strawberries and cook with the sugar, stirring until jammy. Let cool completely.','Spoon the cream over the biscuit bases and finish with the cooled strawberry jam.','Refrigerate for at least 3 hours before serving.']},
+        es: {title:'Cheesecake de fresa en vasitos',tag:'postre',intro:'Capas delicadas de galleta, crema de cheesecake y mermelada fresca de fresa.',caption:'cheesecake de fresa ‧ cremoso y fresco',ingredients:['galletas tipo María: 150 g','mantequilla derretida: 50 g','queso crema: 200 g','leche condensada: 1/2 lata (aprox. 195 g)','nata para montar: 100 ml','esencia de vainilla: 1 cucharadita','fresas: 150 g','azúcar: 3 cucharadas'],steps:['Tritura las galletas hasta obtener migas finas y mézclalas con la mantequilla derretida.','Reparte las migas en 4 vasitos y presiónalas suavemente para formar la base.','Bate el queso crema, la leche condensada, la nata y la vainilla hasta lograr una crema lisa.','Trocea las fresas y cocínalas con el azúcar, removiendo hasta obtener una mermelada. Deja enfriar por completo.','Reparte la crema sobre la base de galleta y termina con la mermelada fría.','Refrigera durante al menos 3 horas antes de servir.']}
+    },
+    {
+      id: 'pudim-morango', title: 'pudim de morango', tag: 'doce',
+      intro: 'um pudim rosadinho, macio e geladinho, com uma caldinha brilhante de morango.',
+      image: 'assets/recips/pudim-morango.webp', caption: 'pudim de morango ‧ delicado & geladinho',
+      ingredients: ['gelatina sabor morango: 1 pacote (20–25 g)','água quente: 250 ml','leite condensado: 1 lata (395 g)','creme de leite: 1 caixa (200 g)','leite integral: 300 ml','morangos frescos: para decorar'],
+      steps: ['Dissolva completamente a gelatina na água quente.','No liquidificador, bata a gelatina dissolvida com o leite condensado, o creme de leite e o leite por cerca de 2 minutos.','Despeje em uma forma levemente untada com óleo e retire o excesso com papel-toalha.','Leve à geladeira por pelo menos 4 horas, ou até ficar firme.','Desenforme com cuidado e decore com morangos frescos. Mantenha refrigerado até servir.'],
+      translations: {
+        en:{title:'Strawberry pudding',tag:'dessert',intro:'A soft, rosy and chilled pudding, finished with a glossy strawberry sauce.',caption:'strawberry pudding ‧ delicate & chilled',ingredients:['strawberry gelatin: 1 packet (20–25 g)','hot water: 250 ml','sweetened condensed milk: 1 can (395 g)','heavy cream: 1 carton (200 g)','whole milk: 300 ml','fresh strawberries: for garnish'],steps:['Dissolve the gelatin completely in the hot water.','Blend the dissolved gelatin with the condensed milk, cream and milk for about 2 minutes.','Pour into a lightly oiled pudding mold and wipe away any excess oil with a paper towel.','Refrigerate for at least 4 hours, or until set.','Unmold carefully and decorate with fresh strawberries. Keep chilled until serving.']},
+        es:{title:'Flan de fresa',tag:'postre',intro:'Un flan rosado, suave y bien frío, terminado con una brillante salsa de fresa.',caption:'flan de fresa ‧ delicado y frío',ingredients:['gelatina de fresa: 1 sobre (20–25 g)','agua caliente: 250 ml','leche condensada: 1 lata (395 g)','nata para cocinar: 1 envase (200 g)','leche entera: 300 ml','fresas frescas: para decorar'],steps:['Disuelve por completo la gelatina en el agua caliente.','Licúa la gelatina disuelta con la leche condensada, la nata y la leche durante unos 2 minutos.','Vierte en un molde ligeramente engrasado con aceite y retira el exceso con papel de cocina.','Refrigera durante al menos 4 horas o hasta que cuaje.','Desmolda con cuidado y decora con fresas frescas. Mantén frío hasta servir.']}
+      }
+    },
+    {
+      id: 'mini-pizza', title: 'mini pizzas', tag: 'salgado',
+      intro: 'mini pizzas fofinhas, com molho de tomate, queijo derretido e orégano.',
+      image: 'assets/recips/mini-pizza.webp', caption: 'mini pizzas ‧ queijo & orégano',
+      ingredients: ['farinha de trigo: 250 g','fermento biológico seco: 5 g','água morna: 150 ml','azeite: 1 colher de sopa','açúcar: 1 colher de chá','sal: 1/2 colher de chá','molho de tomate: 150 g','muçarela ralada: 200 g','tomate, azeitonas e orégano: a gosto'],
+      steps: ['Misture a água morna, o fermento e o açúcar. Aguarde 5 minutos.','Acrescente a farinha, o azeite e o sal. Misture e sove por cerca de 8 minutos, até obter uma massa lisa.','Cubra e deixe descansar por aproximadamente 1 hora, ou até dobrar de volume.','Abra a massa em uma superfície enfarinhada e corte 10 discos pequenos.','Coloque os discos em uma assadeira, espalhe o molho e distribua a muçarela e os recheios.','Finalize com orégano e asse em forno preaquecido a 200 °C por 15 a 20 minutos, até dourar.'],
+      translations:{
+        en:{title:'Mini pizzas',tag:'savory',intro:'Fluffy mini pizzas topped with tomato sauce, melted cheese and oregano.',caption:'mini pizzas ‧ cheese & oregano',ingredients:['all-purpose flour: 250 g','active dry yeast: 5 g','warm water: 150 ml','olive oil: 1 tbsp','sugar: 1 tsp','salt: 1/2 tsp','tomato sauce: 150 g','shredded mozzarella: 200 g','tomato, olives and oregano: to taste'],steps:['Mix the warm water, yeast and sugar. Let stand for 5 minutes.','Add the flour, olive oil and salt. Mix and knead for about 8 minutes, until smooth.','Cover and let rise for about 1 hour, or until doubled in size.','Roll out the dough on a floured surface and cut 10 small rounds.','Place the rounds on a baking tray, spread with tomato sauce and add mozzarella and toppings.','Sprinkle with oregano and bake in a preheated 200 °C (400 °F) oven for 15–20 minutes, until golden.']},
+        es:{title:'Mini pizzas',tag:'salado',intro:'Mini pizzas esponjosas con salsa de tomate, queso fundido y orégano.',caption:'mini pizzas ‧ queso y orégano',ingredients:['harina de trigo: 250 g','levadura seca de panadería: 5 g','agua tibia: 150 ml','aceite de oliva: 1 cucharada','azúcar: 1 cucharadita','sal: 1/2 cucharadita','salsa de tomate: 150 g','mozzarella rallada: 200 g','tomate, aceitunas y orégano: al gusto'],steps:['Mezcla el agua tibia, la levadura y el azúcar. Deja reposar 5 minutos.','Añade la harina, el aceite de oliva y la sal. Mezcla y amasa unos 8 minutos, hasta obtener una masa lisa.','Tapa y deja levar aproximadamente 1 hora, o hasta que duplique su volumen.','Estira la masa sobre una superficie enharinada y corta 10 discos pequeños.','Coloca los discos en una bandeja, añade la salsa de tomate, la mozzarella y los ingredientes elegidos.','Espolvorea orégano y hornea en horno precalentado a 200 °C durante 15–20 minutos, hasta dorar.']}
+      }
+    },
+    {
+      id: 'mini-pavlova', title: 'mini pavlova', tag: 'doce',
+      intro: 'suspiros delicados e crocantes por fora, macios por dentro, com chantilly e frutas frescas.',
+      image: 'assets/recips/mini-pavlova.webp', caption: 'mini pavlova ‧ frutas & chantilly',
+      ingredients: ['claras de ovo: 3 unidades','açúcar refinado: 180 g','amido de milho: 1 colher de chá','vinagre branco: 1 colher de chá','creme de leite fresco bem gelado: 200 ml','açúcar para o chantilly: 2 colheres de sopa','morangos e outras frutas: para decorar'],
+      steps: ['Aqueça o forno a 120 °C e forre uma assadeira com papel-manteiga.','Bata as claras até começarem a formar picos. Acrescente o açúcar aos poucos, batendo até obter um merengue firme e brilhante.','Incorpore delicadamente o amido de milho e o vinagre.','Modele 6 discos com uma pequena cavidade no centro, deixando espaço entre eles.','Asse por aproximadamente 1 hora. Desligue o forno e deixe as pavlovas esfriarem lá dentro com a porta entreaberta.','Bata o creme de leite fresco com o açúcar até formar chantilly.','Recheie as pavlovas somente depois de frias e finalize com as frutas. Sirva logo após montar.'],
+      translations:{
+        en:{title:'Mini pavlovas',tag:'dessert',intro:'Delicate meringue nests, crisp outside and soft inside, topped with whipped cream and fresh fruit.',caption:'mini pavlovas ‧ fruit & cream',ingredients:['egg whites: 3','caster sugar: 180 g','cornstarch: 1 tsp','white vinegar: 1 tsp','very cold heavy cream: 200 ml','sugar for the whipped cream: 2 tbsp','strawberries and other fruit: for topping'],steps:['Heat the oven to 120 °C (250 °F) and line a baking tray with parchment paper.','Beat the egg whites until soft peaks form. Gradually add the sugar, beating until the meringue is firm and glossy.','Gently fold in the cornstarch and vinegar.','Shape 6 nests with a small hollow in the center, leaving space between them.','Bake for about 1 hour. Turn off the oven and let the pavlovas cool inside with the door slightly open.','Whip the cold heavy cream with the sugar until soft peaks form.','Fill the pavlovas only once cool and top with fruit. Serve soon after assembling.']},
+        es:{title:'Mini pavlovas',tag:'postre',intro:'Merengues delicados, crujientes por fuera y suaves por dentro, con nata montada y fruta fresca.',caption:'mini pavlovas ‧ fruta y nata',ingredients:['claras de huevo: 3','azúcar blanco: 180 g','maicena: 1 cucharadita','vinagre blanco: 1 cucharadita','nata para montar muy fría: 200 ml','azúcar para la nata: 2 cucharadas','fresas y otras frutas: para decorar'],steps:['Precalienta el horno a 120 °C y cubre una bandeja con papel de horno.','Bate las claras hasta que formen picos suaves. Añade el azúcar poco a poco y bate hasta obtener un merengue firme y brillante.','Incorpora suavemente la maicena y el vinagre.','Forma 6 nidos con un pequeño hueco en el centro, dejando espacio entre ellos.','Hornea aproximadamente 1 hora. Apaga el horno y deja que se enfríen dentro con la puerta entreabierta.','Monta la nata fría con el azúcar hasta que forme picos suaves.','Rellena las pavlovas solo cuando estén frías y termina con la fruta. Sirve poco después de montarlas.']}
+      }
+    },
+    {
+      id: 'leite-morango', title: 'leite de morango', tag: 'bebida',
+      intro: 'uma bebida rosinha, refrescante e frutada, feita com morangos de verdade.',
+      image: 'assets/recips/leite-morango.webp', caption: 'leite de morango ‧ geladinho & cremoso',
+      ingredients: ['morangos maduros: 200 g','leite gelado: 400 ml','açúcar ou mel: 2 colheres de sopa (ou a gosto)','essência de baunilha: 1/2 colher de chá, opcional','gelo: a gosto'],
+      steps: ['Lave os morangos, retire as folhas e corte em pedaços.','Bata os morangos com o açúcar ou mel até formar um purê.','Acrescente o leite gelado e a baunilha, se desejar. Bata até ficar homogêneo.','Sirva imediatamente em copos com gelo.'],
+      translations:{
+        en:{title:'Strawberry milk',tag:'drink',intro:'A rosy, refreshing and fruity drink made with real strawberries.',caption:'strawberry milk ‧ chilled & creamy',ingredients:['ripe strawberries: 200 g','cold milk: 400 ml','sugar or honey: 2 tbsp, or to taste','vanilla extract: 1/2 tsp, optional','ice: as desired'],steps:['Wash the strawberries, remove the leaves and cut them into pieces.','Blend the strawberries with the sugar or honey until puréed.','Add the cold milk and vanilla, if using. Blend until smooth.','Serve immediately in glasses with ice.']},
+        es:{title:'Leche de fresa',tag:'bebida',intro:'Una bebida rosada, refrescante y afrutada, preparada con fresas naturales.',caption:'leche de fresa ‧ fría y cremosa',ingredients:['fresas maduras: 200 g','leche fría: 400 ml','azúcar o miel: 2 cucharadas, o al gusto','esencia de vainilla: 1/2 cucharadita, opcional','hielo: al gusto'],steps:['Lava las fresas, retira las hojas y córtalas en trozos.','Tritura las fresas con el azúcar o la miel hasta obtener un puré.','Añade la leche fría y la vainilla, si la utilizas. Bate hasta integrar.','Sirve inmediatamente en vasos con hielo.']}
+      }
+    },
+    {
+      id: 'pao-de-queijo', title: 'pão de queijo caseiro', tag: 'salgado',
+      intro: 'pãezinhos dourados por fora, macios por dentro e cheios de queijo.',
+      image: 'assets/recips/pao-de-queijo.webp', caption: 'pão de queijo ‧ quentinho & caseiro',
+      ingredients: ['polvilho doce: 250 g','polvilho azedo: 250 g','leite: 150 ml','água: 100 ml','óleo: 80 ml','sal: 1 colher de chá','ovos: 2 unidades','queijo meia-cura ou parmesão ralado: 200 g'],
+      steps: ['Aqueça o leite, a água, o óleo e o sal até começar a ferver.','Coloque os polvilhos em uma tigela e despeje o líquido quente por cima, misturando até umedecer tudo.','Espere a massa amornar. Acrescente os ovos, um de cada vez, misturando bem.','Adicione o queijo e misture até formar uma massa uniforme e levemente pegajosa.','Com as mãos untadas, modele cerca de 20 bolinhas e coloque em uma assadeira, deixando espaço entre elas.','Asse em forno preaquecido a 180 °C por aproximadamente 25 minutos, até crescerem e dourarem.'],
+      translations:{
+        en:{title:'Brazilian cheese bread',tag:'savory',intro:'Golden little cheese breads, crisp outside, soft inside and full of cheesy flavor.',caption:'Brazilian cheese bread ‧ warm & homemade',ingredients:['sweet tapioca starch: 250 g','sour tapioca starch: 250 g','milk: 150 ml','water: 100 ml','vegetable oil: 80 ml','salt: 1 tsp','eggs: 2','semi-aged Brazilian cheese or Parmesan, grated: 200 g'],steps:['Heat the milk, water, oil and salt until just beginning to boil.','Place both tapioca starches in a bowl and pour the hot liquid over them, mixing until evenly moistened.','Let the mixture cool until lukewarm. Add the eggs one at a time, mixing well.','Add the cheese and mix until a uniform, slightly sticky dough forms.','With lightly oiled hands, shape about 20 balls and place them on a baking tray, leaving space between them.','Bake in a preheated 180 °C (350 °F) oven for about 25 minutes, until puffed and golden.']},
+        es:{title:'Pan de queso brasileño',tag:'salado',intro:'Panecillos de queso dorados por fuera, tiernos por dentro y llenos de sabor.',caption:'pan de queso brasileño ‧ casero y calentito',ingredients:['fécula dulce de tapioca: 250 g','fécula agria de tapioca: 250 g','leche: 150 ml','agua: 100 ml','aceite vegetal: 80 ml','sal: 1 cucharadita','huevos: 2','queso brasileño semicurado o parmesano rallado: 200 g'],steps:['Calienta la leche, el agua, el aceite y la sal hasta que empiecen a hervir.','Pon las dos féculas en un bol y vierte encima el líquido caliente; mezcla hasta humedecerlas por completo.','Deja que la masa se temple. Añade los huevos de uno en uno y mezcla bien.','Incorpora el queso y mezcla hasta obtener una masa uniforme y ligeramente pegajosa.','Con las manos ligeramente engrasadas, forma unas 20 bolitas y colócalas en una bandeja dejando espacio entre ellas.','Hornea en horno precalentado a 180 °C durante unos 25 minutos, hasta que crezcan y se doren.']}
+      }
+    },
   ];
 
   const DEFAULT_IDS = new Set(DEFAULTS.map(function (recipe) { return recipe.id; }));
@@ -217,14 +283,15 @@
       ingredients: splitIngredients(recipe.ingredients),
       steps: steps,
       prep: steps.join('\n'),
-      createdAt: Number(recipe.createdAt) || Date.now()
+      createdAt: Number(recipe.createdAt) || Date.now(),
+      translations: recipe.translations && typeof recipe.translations === 'object' ? recipe.translations : null
     };
   }
 
   function load() {
     const saved = SMA.readJSON(STORAGE_KEY, null);
     if (Array.isArray(saved)) {
-      return saved.map(function (item) {
+      const loaded = saved.map(function (item) {
         const recipe = normalize(item);
         if (recipe.id === 'bolinho-air-fryer' && /^(?:bolinho de chocolate na air fryer|brownie de chocolate na air fryer|brownie na air fryer)$/i.test(recipe.title)) {
           const current = DEFAULTS.find(function (entry) { return entry.id === 'bolinho-air-fryer'; });
@@ -237,6 +304,9 @@
         }
         return recipe;
       });
+      const existingIds = new Set(loaded.map(function (item) { return item.id; }));
+      DEFAULTS.forEach(function (item) { if (!existingIds.has(item.id)) loaded.push(normalize(item)); });
+      return loaded;
     }
 
     const custom = [];
@@ -260,6 +330,13 @@
     if (!SMA.writeJSON(STORAGE_KEY, recipes)) {
       SMA.toast('as receitas estão grandes demais para guardar neste navegador');
     }
+  }
+
+  function localizedRecipe(recipe) {
+    const lang = SMA.I18n && typeof SMA.I18n.language === 'function' ? SMA.I18n.language() : 'pt-BR';
+    const translated = recipe && recipe.translations && recipe.translations[lang];
+    if (!translated) return recipe;
+    return Object.assign({}, recipe, translated, { id: recipe.id, image: recipe.image, translations: recipe.translations });
   }
 
   function findRecipe(id) {
@@ -351,6 +428,7 @@
     if (filter === 'minhas') return !DEFAULT_IDS.has(recipe.id);
     if (filter === 'bebidas') return /bebida|leite|cha|quente|noite/.test(haystack);
     if (filter === 'doces') return /doce|cookie|bolo|cupcake|waffle|chocolate|sobremesa/.test(haystack);
+    if (filter === 'salgados') return /salgado|salgados/.test(haystack);
     if (filter === 'airfryer') return /air\s*fryer|airfryer/.test(haystack);
     return true;
   }
@@ -388,6 +466,7 @@
   }
 
   function cardFor(recipe) {
+    recipe = localizedRecipe(recipe);
     const card = createElement('article', 'recipe-card');
     card.dataset.id = recipe.id;
     card.tabIndex = 0;
@@ -547,8 +626,9 @@
   }
 
   function openDetail(recipeId) {
-    const recipe = findRecipe(recipeId);
-    if (!recipe) return;
+    const sourceRecipe = findRecipe(recipeId);
+    if (!sourceRecipe) return;
+    const recipe = localizedRecipe(sourceRecipe);
     activeRecipeId = recipe.id;
     if (el.viewTitle) el.viewTitle.textContent = recipe.title;
     if (el.viewTag) el.viewTag.textContent = recipe.tag;
@@ -666,6 +746,7 @@
       ['all', 'Todas'],
       ['bebidas', 'Bebidas'],
       ['doces', 'Doces'],
+      ['salgados', 'Salgados'],
       ['airfryer', 'Air fryer'],
       ['minhas', 'Minhas']
     ].forEach(function (item, index) {

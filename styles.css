@@ -1967,6 +1967,13 @@ body {
   z-index: 2;
 }
 
+.card-edit.playlist-manage {
+  right: 48px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+
 .music-card .card-edit,
 .music-card:hover .card-edit { opacity: 1; }
 

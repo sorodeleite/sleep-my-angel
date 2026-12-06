@@ -73,6 +73,7 @@
       this.selectedColor = '#e2ece0';
       this.playlistCoverDraft = null;
       this.playlistCoverUrl = '';
+      this.editingPlaylistId = null;
       this.grid = SMA.select('#music-grid');
       this.countLabel = SMA.select('#track-count-label');
       this.searchInput = SMA.select('#library-search');
@@ -716,6 +717,17 @@
         });
         card.appendChild(editCover);
         if (!track.builtin) {
+          const manage = document.createElement('button');
+          manage.type = 'button';
+          manage.className = 'card-edit playlist-manage';
+          manage.textContent = '+';
+          manage.setAttribute('aria-label', 'editar músicas da playlist');
+          manage.title = 'editar nome e adicionar áudios';
+          manage.addEventListener('click', function (event) {
+            event.stopPropagation();
+            self.openPlaylistModal(track.playlistId);
+          });
+          card.appendChild(manage);
           const remove = document.createElement('button');
           remove.type = 'button';
           remove.className = 'card-remove';
@@ -812,24 +824,30 @@
       });
     }
 
-    openPlaylistModal() {
-      this.playlistName.value = '';
-      this.selectedColor = '#e2ece0';
+    openPlaylistModal(playlistId) {
+      const editing = playlistId ? this.playlists.find((item) => item.id === playlistId) : null;
+      this.editingPlaylistId = editing ? editing.id : null;
+      this.playlistName.value = editing ? editing.name : '';
+      this.selectedColor = editing ? editing.color : '#e2ece0';
+      const modalTitle = this.playlistModal.querySelector('.modal-title');
+      const saveButton = SMA.select('#modal-save-playlist');
+      if (modalTitle) modalTitle.textContent = editing ? 'Editar Playlist' : 'Nova Playlist';
+      if (saveButton) saveButton.textContent = editing ? 'Salvar alterações' : 'Criar';
       this.playlistCoverDraft = null;
       if (this.playlistCoverUrl) URL.revokeObjectURL(this.playlistCoverUrl);
       this.playlistCoverUrl = '';
       const preview = SMA.select('#playlist-cover-preview');
       if (preview) preview.textContent = '';
       if (this.playlistCoverInput) this.playlistCoverInput.value = '';
-      SMA.selectAll('.color-option').forEach(function (option) {
-        option.classList.toggle('selected', option.dataset.color === '#e2ece0');
+      SMA.selectAll('.color-option').forEach((option) => {
+        option.classList.toggle('selected', option.dataset.color === this.selectedColor);
       });
-      this.renderPlaylistPicker();
+      this.renderPlaylistPicker(editing ? editing.trackIds : []);
       this.playlistModal.classList.add('open');
       setTimeout(() => this.playlistName.focus(), 50);
     }
 
-    renderPlaylistPicker() {
+    renderPlaylistPicker(selectedIds) {
       if (!this.playlistTracks) return;
       this.playlistTracks.textContent = '';
       if (this.tracks.length === 0) {
@@ -846,6 +864,7 @@
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.value = track.id;
+        checkbox.checked = Array.isArray(selectedIds) && selectedIds.includes(track.id);
         checkbox.addEventListener('change', () => this.updatePlaylistHint());
         const text = document.createElement('span');
         text.className = 'picker-title';
@@ -878,10 +897,7 @@
       }
       const trackIds = SMA.selectAll('input[type="checkbox"]:checked', this.playlistTracks)
         .map((input) => input.value);
-      if (trackIds.length === 0) {
-        SMA.toast('escolha pelo menos um som');
-        return;
-      }
+      // Playlists may be created empty so users can add downloaded audio later.
       let coverMediaId = '';
       if (this.playlistCoverDraft) {
         try {
@@ -893,28 +909,44 @@
           return;
         }
       }
-      this.playlists.push({
-        id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 7),
-        name: name.slice(0, 60),
-        color: this.selectedColor,
-        coverMediaId: coverMediaId,
-        cover: coverMediaId ? SMA.audioStore.url(coverMediaId, (await SMA.audioStore.get(coverMediaId)).blob) : '',
-        trackIds: trackIds
-      });
+      const previous = this.editingPlaylistId
+        ? this.playlists.find((item) => item.id === this.editingPlaylistId)
+        : null;
+      const previousState = previous ? Object.assign({}, previous) : null;
+      if (previous) {
+        previous.name = name.slice(0, 60);
+        previous.color = this.selectedColor;
+        previous.trackIds = trackIds;
+        if (coverMediaId) {
+          previous.coverMediaId = coverMediaId;
+          previous.cover = SMA.audioStore.url(coverMediaId, (await SMA.audioStore.get(coverMediaId)).blob);
+        }
+      } else {
+        this.playlists.push({
+          id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 7),
+          name: name.slice(0, 60),
+          color: this.selectedColor,
+          coverMediaId: coverMediaId,
+          cover: coverMediaId ? SMA.audioStore.url(coverMediaId, (await SMA.audioStore.get(coverMediaId)).blob) : '',
+          trackIds: trackIds
+        });
+      }
       if (!this.persistPlaylists()) {
-        this.playlists.pop();
+        if (previous && previousState) Object.assign(previous, previousState);
+        else this.playlists.pop();
         if (coverMediaId) await SMA.audioStore.remove(coverMediaId);
         SMA.toast('não consegui salvar a playlist. tente novamente', 'error');
         return;
       }
       this.playlistModal.classList.remove('open');
+      this.editingPlaylistId = null;
       this.filter = 'playlists';
       this.activePlaylistId = null;
       SMA.selectAll('.filter-pill').forEach(function (pill) {
         pill.classList.toggle('active', pill.dataset.filter === 'playlists');
       });
       this.render();
-      SMA.toast('playlist criada ‧°');
+      SMA.toast(previous ? 'playlist atualizada ♡' : 'playlist criada ‧°');
     }
 
     async removePlaylist(playlistId) {

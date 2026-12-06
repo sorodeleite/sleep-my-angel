@@ -216,6 +216,14 @@ jobs:
 
             **novidades desta versão**
 
+            **novidades do cookbook**
+            - seis novas receitas com fichas em português, inglês e espanhol: cheesecake de morango no potinho, pudim de morango, mini pizzas, mini pavlovas, leite de morango e pão de queijo caseiro
+            - nova categoria Salgados para organizar as receitas
+
+            **playlists**
+            - playlists podem ser criadas vazias e preenchidas depois
+            - opção para editar o nome, a cor e os áudios de uma playlist existente, incluindo adicionar novos áudios sem perder os que já estavam salvos
+
             **correção visual da biblioteca de livros**
 
             - menu de três pontinhos agora abre sobre a tela, sem ser cortado pela grade nem ficar atrás dos livros vizinhos

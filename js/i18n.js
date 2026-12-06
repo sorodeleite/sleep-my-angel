@@ -359,7 +359,21 @@
     ['capa atualizada ‧°', 'cover updated ‧°', 'portada actualizada ‧°'],
     ['chuva com raios', 'rain with thunder', 'lluvia con truenos'],
     ['Corvo Seco', 'Corvo Seco', 'Corvo Seco'],
-    ['avulsas', 'standalone', 'sueltas']
+    ['avulsas', 'standalone', 'sueltas'],
+    ['Salgados', 'Savory', 'Salados'],
+    ['salgado', 'savory', 'salado'],
+    ['salgados', 'savory', 'salados'],
+    ['Editar Playlist', 'Edit Playlist', 'Editar lista'],
+    ['Salvar alterações', 'Save changes', 'Guardar cambios'],
+    ['editar músicas da playlist', 'edit playlist tracks', 'editar pistas de la lista'],
+    ['editar nome e adicionar áudios', 'edit name and add audio', 'editar nombre y añadir audios'],
+    ['playlist atualizada ♡', 'playlist updated ♡', 'lista actualizada ♡'],
+    ['cheesecake de morango no potinho', 'strawberry cheesecake jars', 'cheesecake de fresa en vasitos'],
+    ['pudim de morango', 'strawberry pudding', 'flan de fresa'],
+    ['mini pizzas', 'mini pizzas', 'mini pizzas'],
+    ['mini pavlova', 'mini pavlovas', 'mini pavlovas'],
+    ['leite de morango', 'strawberry milk', 'leche de fresa'],
+    ['pão de queijo caseiro', 'Brazilian cheese bread', 'pan de queso brasileño']
 
   ];
 
