@@ -1,0 +1,615 @@
+(function () {
+  const SMA = window.SMA;
+
+  const DEFAULTS = [
+    {
+      quote: 'Não peça a ninguém lá fora. A sua imaginação é Deus em ação. Ao deitar a cabeça no travesseiro, aceite plenamente a sensação de que o que você quer já existe.',
+      author: 'Edward Art ‧ O Criador Interior'
+    },
+    {
+      quote: 'O sono não é um esquecimento; é a entrada sagrada no templo da sua imaginação. O que você aceita como verdade ao adormecer floresce no seu mundo físico.',
+      author: 'Edward Art ‧ Descanse no Fim'
+    },
+    {
+      quote: 'Eu já sou. Eu não preciso lutar, provar nada ou esperar. Toda a realidade se curva diante da minha aceitação interna.',
+      author: 'Neville Goddard'
+    },
+    {
+      quote: 'A paz que eu sinto nesta cama agora é a mesma paz de quem já tem tudo aquilo que ama.',
+      author: 'Sleep Angel'
+    },
+    {
+      quote: 'Sinta o alívio. Esse é o segredo de Edward Art: não se trata de força, mas da doçura do alívio.',
+      author: 'Edward Art'
+    }
+  ];
+
+  let quotes = [];
+  let activeIndex = 0;
+  let elements = {};
+  let playlists = [];
+  let selectedQuotes = [];
+  let playback = null;
+  let availableVoices = [];
+  let playlistCoverFile = null;
+  let playlistCoverPreviewUrl = '';
+  let affirmationVolume = SMA.readJSON('sma_affirmation_volume', 1);
+
+  function normalize(item) {
+    return {
+      quote: String(item.quote || '').trim(),
+      author: String(item.author || 'Meu Eu Ideal').trim() || 'Meu Eu Ideal'
+    };
+  }
+
+  function load() {
+    const saved = SMA.readJSON('user_affirmations', null);
+    if (Array.isArray(saved) && saved.length > 0) {
+      return saved.map(normalize).filter(function (item) {
+        return item.quote.length > 0;
+      });
+    }
+    return DEFAULTS.slice();
+  }
+
+  function loadPlaylists() {
+    const saved = SMA.readJSON('user_affirmation_playlists', []);
+    if (!Array.isArray(saved)) return [];
+    return saved.map(function (playlist, index) {
+      return {
+        id: String(playlist.id || ('playlist-' + index)),
+        name: String(playlist.name || 'minha playlist').trim().slice(0, 50),
+        cover: '',
+        coverMediaId: String(playlist.coverMediaId || ''),
+        items: Array.isArray(playlist.items) ? playlist.items.map(normalize).filter(function (item) {
+          return item.quote.length > 0;
+        }) : []
+      };
+    }).filter(function (playlist) { return playlist.items.length > 0; });
+  }
+
+  function savePlaylists() {
+    return SMA.writeJSON('user_affirmation_playlists', playlists);
+  }
+
+  function getVoices() {
+    if (window.SleepTTS) {
+      try {
+        availableVoices = JSON.parse(window.SleepTTS.getVoices() || '[]').map(function (voice) {
+          return { voiceURI: voice.id, name: voice.name, lang: voice.lang, native: true };
+        });
+      } catch (error) {
+        availableVoices = [];
+      }
+    } else if ('speechSynthesis' in window) {
+      availableVoices = window.speechSynthesis.getVoices() || [];
+    } else {
+      return [];
+    }
+    const select = elements.voice;
+    if (!select) return availableVoices;
+
+    const savedVoice = SMA.readJSON('sma_affirmation_voice', '__default__');
+    const previous = select.value || savedVoice;
+    const portuguese = availableVoices.filter(function (voice) {
+      return voice.lang && voice.lang.toLowerCase().startsWith('pt');
+    });
+    const options = portuguese.length ? portuguese : availableVoices;
+    select.textContent = '';
+
+    const defaultOption = document.createElement('option');
+    defaultOption.value = '__default__';
+    defaultOption.textContent = 'voz padrão do aparelho';
+    select.appendChild(defaultOption);
+
+    options.forEach(function (voice) {
+      const option = document.createElement('option');
+      option.value = voice.voiceURI;
+      option.textContent = voice.name + (voice.lang ? ' · ' + voice.lang : '');
+      select.appendChild(option);
+    });
+
+    const hasPrevious = Array.from(select.options).some(function (option) {
+      return option.value === previous;
+    });
+    select.value = hasPrevious ? previous : '__default__';
+    if (!hasPrevious && previous !== '__default__') {
+      SMA.writeJSON('sma_affirmation_voice', '__default__');
+    }
+    return availableVoices;
+  }
+
+  function selectedVoice() {
+    const value = elements.voice && elements.voice.value;
+    if (!value || value === '__default__') return null;
+    return availableVoices.find(function (voice) { return voice.voiceURI === value; }) || null;
+  }
+
+  function speak(text, onEnd) {
+    const cleanText = String(text).replace(/^“|”$/g, '');
+
+    if (window.SleepTTS) {
+      const nativeTts = window.SleepTTS;
+      let readyAttempts = 0;
+
+      const startNativeSpeech = function () {
+        if (!nativeTts.isReady()) {
+          readyAttempts += 1;
+          if (readyAttempts <= 40) {
+            setTimeout(startNativeSpeech, 250);
+          } else {
+            SMA.toast('o serviço de voz do Android não conseguiu iniciar. Verifique se há um mecanismo de síntese de voz instalado nas configurações do aparelho');
+            if (playback) stopPlayback('não foi possível iniciar a leitura em voz alta');
+          }
+          return;
+        }
+
+        getVoices();
+        const voice = selectedVoice();
+        try {
+          nativeTts.stop();
+          nativeTts.speak(cleanText, voice ? voice.voiceURI : '', Math.max(0, Math.min(1, affirmationVolume)));
+        } catch (error) {
+          SMA.toast('não foi possível iniciar a leitura em voz alta');
+          if (playback) stopPlayback('falha ao iniciar a leitura em voz alta');
+          return;
+        }
+
+        if (typeof onEnd === 'function') {
+          let elapsed = 0;
+          let started = false;
+          const monitor = setInterval(function () {
+            elapsed += 150;
+            let speaking = false;
+            try { speaking = nativeTts.isSpeaking(); } catch (error) { }
+            if (speaking) started = true;
+
+            if (started && !speaking) {
+              clearInterval(monitor);
+              if (playback) onEnd();
+            } else if ((!started && elapsed >= 20000) || elapsed >= 300000) {
+              clearInterval(monitor);
+              if (playback) stopPlayback('a leitura em voz alta não respondeu. Tente novamente');
+            }
+          }, 150);
+          if (playback) playback.nativeMonitor = monitor;
+        }
+      };
+
+      startNativeSpeech();
+      return;
+    }
+
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      SMA.toast('a leitura em voz alta não está disponível neste navegador');
+      if (playback) stopPlayback('leitura em voz alta indisponível');
+      return;
+    }
+
+    const synthesis = window.speechSynthesis;
+    synthesis.cancel();
+    getVoices();
+
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    const voice = selectedVoice();
+    utterance.lang = voice && voice.lang ? voice.lang : 'pt-BR';
+    utterance.rate = 0.9;
+    utterance.pitch = 1;
+    utterance.volume = Math.max(0, Math.min(1, affirmationVolume));
+    if (voice) utterance.voice = voice;
+
+    if (onEnd) {
+      utterance.onend = onEnd;
+      utterance.onerror = function () {
+        if (playback) stopPlayback('não foi possível continuar a leitura em voz alta');
+      };
+    }
+    synthesis.speak(utterance);
+  }
+
+  function stopPlayback(message) {
+    if (playback && playback.interval) clearInterval(playback.interval);
+    if (playback && playback.nextTimeout) clearTimeout(playback.nextTimeout);
+    if (playback && playback.nativeMonitor) clearInterval(playback.nativeMonitor);
+    playback = null;
+    if (window.SleepTTS) window.SleepTTS.stop();
+    else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (elements.stop) elements.stop.hidden = true;
+    if (elements.status) elements.status.textContent = message || 'reprodução pausada';
+  }
+
+  function updatePlaybackStatus() {
+    if (!playback || !elements.status) return;
+    const remaining = Math.max(0, Math.ceil((playback.endsAt - Date.now()) / 1000));
+    const minutes = Math.floor(remaining / 60);
+    const seconds = String(remaining % 60).padStart(2, '0');
+    elements.status.textContent = playback.name + ' · ' + minutes + ':' + seconds + ' restantes';
+    if (remaining <= 0) stopPlayback('sessão concluída · descanse no sentimento do desejo realizado');
+  }
+
+  function playNext() {
+    if (!playback) return;
+    if (Date.now() >= playback.endsAt) {
+      stopPlayback('sessão concluída · descanse no sentimento do desejo realizado');
+      return;
+    }
+    const item = playback.items[playback.index % playback.items.length];
+    playback.index += 1;
+    activeIndex = quotes.findIndex(function (quote) {
+      return quote.quote === item.quote && quote.author === item.author;
+    });
+    if (activeIndex >= 0) render();
+    if (elements.status) {
+      const remaining = Math.max(0, Math.ceil((playback.endsAt - Date.now()) / 1000));
+      elements.status.textContent = playback.name + ' · afirmação ' + (((playback.index - 1) % playback.items.length) + 1) + ' de ' + playback.items.length + ' · ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
+    }
+    if (elements.speak && elements.speak.checked) {
+      speak(item.quote, function () {
+        if (playback) playNext();
+      });
+    } else {
+      playback.nextTimeout = setTimeout(playNext, 3500);
+    }
+  }
+
+  function startPlaylist(playlist) {
+    if (!playlist || !playlist.items || !playlist.items.length) return;
+    stopPlayback('');
+    const input = elements.minutes;
+    const duration = Math.max(1, Math.min(180, Number(input && input.value) || 10));
+    if (input) input.value = String(duration);
+    playback = {
+      name: playlist.name,
+      items: playlist.items.slice(),
+      index: 0,
+      endsAt: Date.now() + duration * 60000,
+      interval: null,
+      nextTimeout: null
+    };
+    if (elements.stop) elements.stop.hidden = false;
+    playback.interval = setInterval(updatePlaybackStatus, 1000);
+    playNext();
+  }
+
+  function renderPlaylists() {
+    if (!elements.playlists) return;
+    elements.playlists.textContent = '';
+    if (!playlists.length) {
+      const empty = document.createElement('p');
+      empty.className = 'affirmation-playlists-empty';
+      empty.textContent = 'suas playlists salvas vão aparecer aqui';
+      elements.playlists.appendChild(empty);
+      return;
+    }
+    playlists.forEach(function (playlist, index) {
+      const row = document.createElement('div');
+      row.className = 'affirmation-playlist-row';
+      const meta = document.createElement('div');
+      meta.className = 'affirmation-playlist-meta';
+      const cover = document.createElement('img');
+      cover.className = 'affirmation-playlist-cover';
+      cover.alt = '';
+      cover.src = playlist.cover || 'assets/images/default_meditacao.jpg';
+      const name = document.createElement('strong');
+      name.textContent = playlist.name;
+      const count = document.createElement('span');
+      count.textContent = playlist.items.length + (playlist.items.length === 1 ? ' afirmação' : ' afirmações');
+      meta.appendChild(cover);
+      meta.appendChild(name);
+      meta.appendChild(count);
+      const actions = document.createElement('div');
+      actions.className = 'affirmation-playlist-actions';
+      const changeCover = document.createElement('button');
+      changeCover.type = 'button';
+      changeCover.className = 'action-btn';
+      changeCover.textContent = '✎ capa';
+      changeCover.addEventListener('click', function () {
+        const picker = elements.coverEdit;
+        if (!picker) return;
+        picker.dataset.playlistId = playlist.id;
+        picker.click();
+      });
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 'btn-secondary';
+      play.textContent = '▶ repetir';
+      play.addEventListener('click', function () { startPlaylist(playlist); });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'action-btn';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', 'excluir playlist ' + playlist.name);
+      remove.addEventListener('click', async function () {
+        const removed = playlists.splice(index, 1)[0];
+        if (!savePlaylists()) {
+          playlists.splice(index, 0, removed);
+          SMA.toast('não consegui salvar a exclusão. sua playlist continua aqui', 'error');
+          return;
+        }
+        if (removed.coverMediaId) await SMA.audioStore.remove(removed.coverMediaId);
+        renderPlaylists();
+      });
+      actions.appendChild(changeCover);
+      actions.appendChild(play);
+      actions.appendChild(remove);
+      row.appendChild(meta);
+      row.appendChild(actions);
+      elements.playlists.appendChild(row);
+    });
+  }
+
+  function render() {
+    if (!elements.quote || !elements.grid) return;
+    if (quotes.length === 0) quotes = DEFAULTS.slice();
+    if (activeIndex < 0 || activeIndex >= quotes.length) activeIndex = 0;
+    const current = quotes[activeIndex];
+    elements.quote.textContent = '“' + current.quote + '”';
+    if (elements.author) elements.author.textContent = current.author;
+    elements.grid.textContent = '';
+
+    quotes.forEach(function (item, index) {
+      const card = document.createElement('article');
+      card.className = 'affirmation-card' + (selectedQuotes.indexOf(index) >= 0 ? ' is-selected' : '');
+      const text = document.createElement('p');
+      text.textContent = '“' + item.quote + '”';
+      const footer = document.createElement('div');
+      footer.className = 'affirmation-footer';
+      const author = document.createElement('span');
+      author.textContent = item.author;
+      const actions = document.createElement('div');
+      actions.className = 'affirmation-card-actions';
+      const select = document.createElement('button');
+      select.type = 'button';
+      select.className = 'action-btn affirmation-select-btn';
+      select.textContent = selectedQuotes.indexOf(index) >= 0 ? '✓ selecionada' : '+ playlist';
+      select.setAttribute('aria-pressed', selectedQuotes.indexOf(index) >= 0 ? 'true' : 'false');
+      select.addEventListener('click', function () {
+        const position = selectedQuotes.indexOf(index);
+        if (position >= 0) selectedQuotes.splice(position, 1);
+        else selectedQuotes.push(index);
+        render();
+        updateSelectedCount();
+      });
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 'action-btn';
+      play.setAttribute('aria-label', 'ouvir afirmação');
+      play.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+      play.addEventListener('click', function () {
+        activeIndex = index;
+        render();
+        speak(item.quote);
+      });
+      actions.appendChild(select);
+      actions.appendChild(play);
+      footer.appendChild(author);
+      footer.appendChild(actions);
+      card.appendChild(text);
+      card.appendChild(footer);
+      elements.grid.appendChild(card);
+    });
+    updateSelectedCount();
+  }
+
+  function updateSelectedCount() {
+    if (elements.selectedCount) {
+      elements.selectedCount.textContent = selectedQuotes.length + (selectedQuotes.length === 1 ? ' afirmação selecionada' : ' afirmações selecionadas');
+    }
+  }
+
+
+  async function savePlaylist() {
+    if (!selectedQuotes.length) {
+      SMA.toast('selecione pelo menos uma afirmação');
+      return;
+    }
+    const nameInput = elements.playlistName;
+    const name = String(nameInput && nameInput.value || '').trim() || 'minhas afirmações';
+    const items = selectedQuotes.map(function (index) { return quotes[index]; }).filter(Boolean);
+    if (!items.length) return;
+    let coverMediaId = '';
+    let cover = '';
+    if (playlistCoverFile) {
+      try {
+        coverMediaId = await SMA.audioStore.put(playlistCoverFile, { kind: 'cover' });
+        const record = await SMA.audioStore.get(coverMediaId);
+        if (!record || !record.blob) throw new Error('falha ao verificar a capa');
+        cover = SMA.audioStore.url(coverMediaId, record.blob);
+      } catch (error) {
+        SMA.toast('não consegui guardar essa capa');
+        return;
+      }
+    }
+    const playlist = {
+      id: 'affirmation-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      name: name.slice(0, 50),
+      cover: cover,
+      coverMediaId: coverMediaId,
+      items: items.map(normalize)
+    };
+    playlists.push(playlist);
+    if (!savePlaylists()) {
+      playlists.pop();
+      if (coverMediaId) await SMA.audioStore.remove(coverMediaId);
+      SMA.toast('não consegui salvar a playlist. seus dados continuam selecionados', 'error');
+      return;
+    }
+    selectedQuotes = [];
+    if (nameInput) nameInput.value = '';
+    playlistCoverFile = null;
+    if (playlistCoverPreviewUrl) URL.revokeObjectURL(playlistCoverPreviewUrl);
+    playlistCoverPreviewUrl = '';
+    if (elements.coverName) elements.coverName.textContent = 'capa padrão';
+    if (elements.coverPreview) { elements.coverPreview.hidden = true; elements.coverPreview.textContent = ''; }
+    render();
+    renderPlaylists();
+    SMA.toast('playlist guardada ♡');
+  }
+
+  function addAffirmation() {
+    const textInput = SMA.select('#affirmation-text-input');
+    const authorInput = SMA.select('#affirmation-author-input');
+    const text = textInput.value.trim();
+    if (!text) {
+      SMA.toast('escreve a afirmação primeiro');
+      textInput.focus();
+      return;
+    }
+    quotes.push(normalize({
+      quote: text,
+      author: authorInput.value.trim() || 'Meu Eu Ideal'
+    }));
+    if (!SMA.writeJSON('user_affirmations', quotes)) {
+      quotes.pop();
+      SMA.toast('não consegui salvar a afirmação. tente novamente', 'error');
+      return;
+    }
+    activeIndex = quotes.length - 1;
+    textInput.value = '';
+    authorInput.value = '';
+    SMA.select('#modal-affirmation').classList.remove('open');
+    render();
+    SMA.toast('afirmação guardada ‧°');
+  }
+
+  async function init() {
+    elements = {
+      quote: SMA.select('#active-quote'),
+      author: SMA.select('#active-quote-author'),
+      grid: SMA.select('#affirmations-grid'),
+      playlists: SMA.select('#affirmation-playlists-list'),
+      playlistName: SMA.select('#affirmation-playlist-name'),
+      selectedCount: SMA.select('#affirmation-selected-count'),
+      minutes: SMA.select('#affirmation-playlist-minutes'),
+      speak: SMA.select('#affirmation-speak-enabled'),
+      voice: SMA.select('#affirmation-voice-select'),
+      volume: SMA.select('#affirmation-volume'),
+      volumeValue: SMA.select('#affirmation-volume-value'),
+      coverInput: SMA.select('#affirmation-playlist-cover'),
+      coverEdit: SMA.select('#affirmation-playlist-cover-edit'),
+      coverName: SMA.select('#affirmation-playlist-cover-name'),
+      coverPreview: SMA.select('#affirmation-playlist-cover-preview'),
+      status: SMA.select('#affirmation-playback-status'),
+      stop: SMA.select('#btn-stop-affirmation-playlist')
+    };
+    if (!elements.quote || !elements.grid) return;
+    quotes = load();
+    playlists = loadPlaylists();
+    for (const playlist of playlists) {
+      if (!playlist.coverMediaId) continue;
+      const record = await SMA.audioStore.get(playlist.coverMediaId);
+      if (record && record.blob) playlist.cover = SMA.audioStore.url(playlist.coverMediaId, record.blob);
+    }
+    if (elements.volume) {
+      affirmationVolume = Math.max(0, Math.min(1, Number(affirmationVolume)));
+      elements.volume.value = String(Math.round(affirmationVolume * 100));
+      if (elements.volumeValue) elements.volumeValue.textContent = Math.round(affirmationVolume * 100) + '%';
+      elements.volume.addEventListener('input', function () {
+        affirmationVolume = Number(elements.volume.value) / 100;
+        if (elements.volumeValue) elements.volumeValue.textContent = elements.volume.value + '%';
+        SMA.writeJSON('sma_affirmation_volume', affirmationVolume);
+      });
+    }
+    SMA.select('#btn-affirmation-playlist-cover')?.addEventListener('click', function () { elements.coverInput?.click(); });
+    elements.coverEdit?.addEventListener('change', async function (event) {
+      const file = event.target.files && event.target.files[0];
+      const playlistId = event.target.dataset.playlistId;
+      event.target.value = '';
+      const playlist = playlists.find(function (item) { return item.id === playlistId; });
+      if (!file || !playlist || !file.type.startsWith('image/')) return;
+      try {
+        const previousId = playlist.coverMediaId;
+        const coverId = await SMA.audioStore.put(file, { kind: 'cover' });
+        const record = await SMA.audioStore.get(coverId);
+        if (!record || !record.blob) throw new Error('falha ao verificar a capa');
+        const previousCoverId = playlist.coverMediaId;
+        const previousCover = playlist.cover;
+        playlist.coverMediaId = coverId;
+        playlist.cover = SMA.audioStore.url(coverId, record.blob);
+        if (!savePlaylists()) {
+          playlist.coverMediaId = previousCoverId;
+          playlist.cover = previousCover;
+          await SMA.audioStore.remove(coverId);
+          SMA.toast('não consegui salvar a nova capa. a capa anterior foi mantida', 'error');
+          return;
+        }
+        if (previousId) await SMA.audioStore.remove(previousId);
+        renderPlaylists();
+        SMA.toast('capa atualizada ♡');
+      } catch (error) {
+        SMA.toast('não consegui atualizar essa capa');
+      }
+    });
+    elements.coverInput?.addEventListener('change', function (event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file || !file.type.startsWith('image/')) return;
+      playlistCoverFile = file;
+      if (playlistCoverPreviewUrl) URL.revokeObjectURL(playlistCoverPreviewUrl);
+      if (elements.coverName) elements.coverName.textContent = file.name;
+      if (elements.coverPreview) {
+        const image = document.createElement('img');
+        image.alt = 'prévia da capa da playlist';
+        playlistCoverPreviewUrl = URL.createObjectURL(file);
+        image.src = playlistCoverPreviewUrl;
+        elements.coverPreview.textContent = '';
+        elements.coverPreview.appendChild(image);
+        elements.coverPreview.hidden = false;
+      }
+    });
+    render();
+    renderPlaylists();
+
+    SMA.select('#btn-next-quote')?.addEventListener('click', function () {
+      activeIndex = (activeIndex + 1) % quotes.length;
+      render();
+    });
+
+    SMA.select('#btn-read-aloud')?.addEventListener('click', function () {
+      const current = quotes[activeIndex];
+      if (current) speak(current.quote);
+    });
+
+    SMA.select('#btn-add-affirmation')?.addEventListener('click', function () {
+      SMA.select('#modal-affirmation').classList.add('open');
+      setTimeout(function () {
+        SMA.select('#affirmation-text-input').focus();
+      }, 50);
+    });
+
+    SMA.select('#modal-cancel-affirmation')?.addEventListener('click', function () {
+      SMA.select('#modal-affirmation').classList.remove('open');
+    });
+
+    SMA.select('#modal-save-affirmation')?.addEventListener('click', addAffirmation);
+    SMA.select('#btn-save-affirmation-playlist')?.addEventListener('click', savePlaylist);
+    elements.stop?.addEventListener('click', function () {
+      stopPlayback('reprodução interrompida');
+    });
+
+    if (window.SleepTTS || 'speechSynthesis' in window) {
+      getVoices();
+      if (!window.SleepTTS) window.speechSynthesis.addEventListener('voiceschanged', getVoices);
+      let voiceAttempts = 0;
+      const refreshVoices = function () {
+        getVoices();
+        voiceAttempts += 1;
+        if ((!availableVoices.length || (window.SleepTTS && !window.SleepTTS.isReady())) && voiceAttempts < 30) {
+          setTimeout(refreshVoices, 500);
+        }
+      };
+      setTimeout(refreshVoices, 250);
+      elements.voice?.addEventListener('change', function () {
+        SMA.writeJSON('sma_affirmation_voice', elements.voice.value || '__default__');
+      });
+    } else {
+      if (elements.speak) {
+        elements.speak.checked = false;
+        elements.speak.disabled = true;
+      }
+      if (elements.voice) elements.voice.disabled = true;
+    }
+  }
+
+  SMA.Affirmations = { init: init };
+})();

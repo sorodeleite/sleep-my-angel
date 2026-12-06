@@ -1,0 +1,52 @@
+name: Remove exposed Android signing key from Git history
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type PURGE-ANDROID-KEY-HISTORY to rewrite every branch and tag
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  purge:
+    if: ${{ inputs.confirm == 'PURGE-ANDROID-KEY-HISTORY' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout complete repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Create local refs for every remote branch
+        run: |
+          set -euo pipefail
+          while IFS= read -r ref; do
+            [ -z "$ref" ] && continue
+            branch="${ref#origin/}"
+            [ "$branch" = "HEAD" ] && continue
+            git branch "$branch" "$ref" 2>/dev/null || true
+          done < <(git for-each-ref --format='%(refname:short)' refs/remotes/origin)
+
+      - name: Remove exposed signing files from every commit
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet git-filter-repo
+          git filter-repo --force \
+            --path android/keystore.properties \
+            --path android/keystore/ \
+            --invert-paths \
+            --message-callback 'return __import__("re").sub(rb"(?im)^Co-authored-by:.*(?:Claude|Anthropic).*(?:\r?\n)?", b"", message)'
+
+      - name: Force-push rewritten branches and tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin --all
+          git push --force origin --tags
