@@ -135,8 +135,7 @@
         'Leve ao micro-ondas por 2 minutos.',
         'Decore como preferir.'
       ]
-    }
-
+    },
     {
       id: 'cheesecake-morango-potinho', title: 'cheesecake de morango no potinho', tag: 'doce',
       intro: 'camadas delicadas de biscoito, creme de cheesecake e geleia de morango fresquinha.',
