@@ -304,6 +304,22 @@
         }
         return recipe;
       });
+      // beta.26: refresh only the two built-in photo URLs that were broken in beta.24/beta.25.
+      // Recipes are persisted in localStorage, so changing DEFAULTS alone does not update existing installs.
+      const photoFixes = {
+        'pudim-morango': { old: 'https://morinaga.id/source/puding-buah-saus-madu.jpg', next: 'https://images.pexels.com/photos/25916369/pexels-photo-25916369.jpeg?cs=srgb&dl=pexels-jonathanborba-25916369.jpg&fm=jpg' },
+        'mini-pavlova': { old: 'https://cupofyum.com/uploads/images/000/056/247/56247-pavlova-9a031f2ee8c2ebf9d6d4f38c477c140f.jpg', next: 'https://images.pexels.com/photos/34552001/pexels-photo-34552001.jpeg?cs=srgb&dl=pexels-anete-lusina-34552001.jpg&fm=jpg' }
+      };
+      let photosMigrated = false;
+      loaded.forEach(function (item) {
+        const fix = photoFixes[item.id];
+        if (fix && item.image === fix.old) {
+          item.image = fix.next;
+          photosMigrated = true;
+        }
+      });
+      if (photosMigrated) SMA.writeJSON(STORAGE_KEY, loaded);
+
       const existingIds = new Set(loaded.map(function (item) { return item.id; }));
       DEFAULTS.forEach(function (item) { if (!existingIds.has(item.id)) loaded.push(normalize(item)); });
       return loaded;
