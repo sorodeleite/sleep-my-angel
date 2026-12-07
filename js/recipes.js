@@ -320,7 +320,7 @@
         const fix = photoFixes[item.id];
         if (!fix) return;
         // Todas as fotos padrão anteriores eram URLs HTTP(S); fotos importadas da galeria são data: URLs.
-        if (!item.image || /^https?:\\/\\//i.test(item.image)) {
+        if (!item.image || /^https?:\/\//i.test(item.image)) {
           if (item.image !== fix.next) {
             item.image = fix.next;
             photosMigrated = true;
