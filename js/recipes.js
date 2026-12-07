@@ -139,7 +139,7 @@
     {
       id: 'cheesecake-morango-potinho', title: 'cheesecake de morango no potinho', tag: 'doce',
       intro: 'camadas delicadas de biscoito, creme de cheesecake e geleia de morango fresquinha.',
-      image: 'https://www.chefstrawberry.com/wp-content/uploads/2025/04/3V6EYTx.webp', caption: 'cheesecake de morango ‧ cremoso & fresquinho',
+      image: 'https://platefullyjoy.com/assets/images/1773612260634-aj12p46z.webp', caption: 'cheesecake de morango ‧ cremoso & fresquinho',
       ingredients: ['biscoito maisena: 150 g','manteiga derretida: 50 g','cream cheese: 200 g','leite condensado: 1/2 lata (aprox. 195 g)','creme de leite: 100 ml','essência de baunilha: 1 colher de chá','morangos: 150 g','açúcar: 3 colheres de sopa'],
       steps: ['Triture os biscoitos até formar uma farofinha e misture com a manteiga derretida.','Divida a farofinha entre 4 potinhos e pressione levemente para formar a base.','Bata o cream cheese, o leite condensado, o creme de leite e a baunilha até obter um creme liso.','Pique os morangos e leve ao fogo com o açúcar, mexendo até formar uma geleia. Deixe esfriar completamente.','Distribua o creme sobre a base de biscoito e finalize com a geleia fria.','Leve à geladeira por pelo menos 3 horas antes de servir.'],
       translations: {
@@ -150,7 +150,7 @@
     {
       id: 'pudim-morango', title: 'pudim de morango', tag: 'doce',
       intro: 'um pudim rosadinho, macio e geladinho, com uma caldinha brilhante de morango.',
-      image: 'https://images.pexels.com/photos/25916369/pexels-photo-25916369.jpeg?cs=srgb&dl=pexels-jonathanborba-25916369.jpg&fm=jpg', caption: 'pudim de morango ‧ delicado & geladinho',
+      image: 'https://imagens.ne10.uol.com.br/veiculos/_midias/jpg/2023/07/19/strawberry_pudding_2023_05_23_16_08_18_utc-23553365.jpg', caption: 'pudim de morango ‧ delicado & geladinho',
       ingredients: ['gelatina sabor morango: 1 pacote (20–25 g)','água quente: 250 ml','leite condensado: 1 lata (395 g)','creme de leite: 1 caixa (200 g)','leite integral: 300 ml','morangos frescos: para decorar'],
       steps: ['Dissolva completamente a gelatina na água quente.','No liquidificador, bata a gelatina dissolvida com o leite condensado, o creme de leite e o leite por cerca de 2 minutos.','Despeje em uma forma levemente untada com óleo e retire o excesso com papel-toalha.','Leve à geladeira por pelo menos 4 horas, ou até ficar firme.','Desenforme com cuidado e decore com morangos frescos. Mantenha refrigerado até servir.'],
       translations: {
@@ -161,7 +161,7 @@
     {
       id: 'mini-pizza', title: 'mini pizzas', tag: 'salgado',
       intro: 'mini pizzas fofinhas, com molho de tomate, queijo derretido e orégano.',
-      image: 'https://www.arise-app.com/images/dishes/pt/mini-pizza-de-calabresa-14wgs8.webp', caption: 'mini pizzas ‧ queijo & orégano',
+      image: 'https://snapcalorie-webflow-website.s3.us-east-2.amazonaws.com/media/food_pics_v2/medium/mini_pizza.jpg', caption: 'mini pizzas ‧ queijo & orégano',
       ingredients: ['farinha de trigo: 250 g','fermento biológico seco: 5 g','água morna: 150 ml','azeite: 1 colher de sopa','açúcar: 1 colher de chá','sal: 1/2 colher de chá','molho de tomate: 150 g','muçarela ralada: 200 g','tomate, azeitonas e orégano: a gosto'],
       steps: ['Misture a água morna, o fermento e o açúcar. Aguarde 5 minutos.','Acrescente a farinha, o azeite e o sal. Misture e sove por cerca de 8 minutos, até obter uma massa lisa.','Cubra e deixe descansar por aproximadamente 1 hora, ou até dobrar de volume.','Abra a massa em uma superfície enfarinhada e corte 10 discos pequenos.','Coloque os discos em uma assadeira, espalhe o molho e distribua a muçarela e os recheios.','Finalize com orégano e asse em forno preaquecido a 200 °C por 15 a 20 minutos, até dourar.'],
       translations:{
@@ -172,7 +172,7 @@
     {
       id: 'mini-pavlova', title: 'mini pavlova', tag: 'doce',
       intro: 'suspiros delicados e crocantes por fora, macios por dentro, com chantilly e frutas frescas.',
-      image: 'https://images.pexels.com/photos/34552001/pexels-photo-34552001.jpeg?cs=srgb&dl=pexels-anete-lusina-34552001.jpg&fm=jpg', caption: 'mini pavlova ‧ frutas & chantilly',
+      image: 'https://cupofyum.com/uploads/images/000/056/247/56247-pavlova-9a031f2ee8c2ebf9d6d4f38c477c140f.jpg', caption: 'mini pavlova ‧ frutas & chantilly',
       ingredients: ['claras de ovo: 3 unidades','açúcar refinado: 180 g','amido de milho: 1 colher de chá','vinagre branco: 1 colher de chá','creme de leite fresco bem gelado: 200 ml','açúcar para o chantilly: 2 colheres de sopa','morangos e outras frutas: para decorar'],
       steps: ['Aqueça o forno a 120 °C e forre uma assadeira com papel-manteiga.','Bata as claras até começarem a formar picos. Acrescente o açúcar aos poucos, batendo até obter um merengue firme e brilhante.','Incorpore delicadamente o amido de milho e o vinagre.','Modele 6 discos com uma pequena cavidade no centro, deixando espaço entre eles.','Asse por aproximadamente 1 hora. Desligue o forno e deixe as pavlovas esfriarem lá dentro com a porta entreaberta.','Bata o creme de leite fresco com o açúcar até formar chantilly.','Recheie as pavlovas somente depois de frias e finalize com as frutas. Sirva logo após montar.'],
       translations:{
@@ -304,16 +304,23 @@
         }
         return recipe;
       });
-      // beta.26: refresh only the two built-in photo URLs that were broken in beta.24/beta.25.
-      // Recipes are persisted in localStorage, so changing DEFAULTS alone does not update existing installs.
+      // beta.27: migrate every built-in cookbook photo for installs from beta.24–beta.26.
+      // Preserve user-selected photos; only replace URLs known to have shipped as defaults.
       const photoFixes = {
-        'pudim-morango': { old: 'https://morinaga.id/source/puding-buah-saus-madu.jpg', next: 'https://images.pexels.com/photos/25916369/pexels-photo-25916369.jpeg?cs=srgb&dl=pexels-jonathanborba-25916369.jpg&fm=jpg' },
-        'mini-pavlova': { old: 'https://cupofyum.com/uploads/images/000/056/247/56247-pavlova-9a031f2ee8c2ebf9d6d4f38c477c140f.jpg', next: 'https://images.pexels.com/photos/34552001/pexels-photo-34552001.jpeg?cs=srgb&dl=pexels-anete-lusina-34552001.jpg&fm=jpg' }
+        'cheesecake-morango-potinho': { next: 'https://platefullyjoy.com/assets/images/1773612260634-aj12p46z.webp', old: ['https://platefullyjoy.com/assets/images/1773612260634-aj12p46z.webp'] },
+        'pudim-morango': { next: 'https://imagens.ne10.uol.com.br/veiculos/_midias/jpg/2023/07/19/strawberry_pudding_2023_05_23_16_08_18_utc-23553365.jpg', old: ['https://morinaga.id/source/puding-buah-saus-mel.jpg','https://morinaga.id/source/puding-buah-saus-madu.jpg','https://imagens.ne10.uol.com.br/veiculos/_midias/jpg/2023/07/19/strawberry_pudding_2023_05_23_16_08_18_utc-23553365.jpg'] },
+        'mini-pizza': { next: 'https://snapcalorie-webflow-website.s3.us-east-2.amazonaws.com/media/food_pics_v2/medium/mini_pizza.jpg', old: ['https://snapcalorie-webflow-website.s3.us-east-2.amazonaws.com/media/food_pics_v2/medium/mini_pizza.jpg'] },
+        'mini-pavlova': { next: 'https://cupofyum.com/uploads/images/000/056/247/56247-pavlova-9a031f2ee8c2ebf9d6d4f38c477c140f.jpg', old: ['https://cupofyum.com/uploads/images/000/056/247/56247-pavlova-9a031f2ee8c2ebf9d6d4f38c477c140f.jpg'] },
+        'leite-morango': { next: 'https://assets.usfoods.com/Product/Image/90037075/6df6899cc94efbf2777e874566adb344.jpg', old: [] },
+        'pao-de-queijo': { next: 'https://recipyx.app/images/recipes/pao-de-queijo.webp', old: [] }
       };
       let photosMigrated = false;
       loaded.forEach(function (item) {
         const fix = photoFixes[item.id];
-        if (fix && item.image === fix.old) {
+        if (!fix) return;
+        const defaultImage = fix.old.indexOf(item.image) !== -1
+          || DEFAULTS.some(function (entry) { return entry.id === item.id && entry.image === item.image; });
+        if ((defaultImage || !item.image) && item.image !== fix.next) {
           item.image = fix.next;
           photosMigrated = true;
         }
