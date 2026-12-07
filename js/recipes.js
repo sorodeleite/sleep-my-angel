@@ -150,7 +150,7 @@
     {
       id: 'pudim-morango', title: 'pudim de morango', tag: 'doce',
       intro: 'um pudim rosadinho, macio e geladinho, com uma caldinha brilhante de morango.',
-      image: 'https://morinaga.id/source/puding-buah-saus-madu.jpg', caption: 'pudim de morango ‧ delicado & geladinho',
+      image: 'https://images.pexels.com/photos/25916369/pexels-photo-25916369.jpeg?cs=srgb&dl=pexels-jonathanborba-25916369.jpg&fm=jpg', caption: 'pudim de morango ‧ delicado & geladinho',
       ingredients: ['gelatina sabor morango: 1 pacote (20–25 g)','água quente: 250 ml','leite condensado: 1 lata (395 g)','creme de leite: 1 caixa (200 g)','leite integral: 300 ml','morangos frescos: para decorar'],
       steps: ['Dissolva completamente a gelatina na água quente.','No liquidificador, bata a gelatina dissolvida com o leite condensado, o creme de leite e o leite por cerca de 2 minutos.','Despeje em uma forma levemente untada com óleo e retire o excesso com papel-toalha.','Leve à geladeira por pelo menos 4 horas, ou até ficar firme.','Desenforme com cuidado e decore com morangos frescos. Mantenha refrigerado até servir.'],
       translations: {
@@ -172,7 +172,7 @@
     {
       id: 'mini-pavlova', title: 'mini pavlova', tag: 'doce',
       intro: 'suspiros delicados e crocantes por fora, macios por dentro, com chantilly e frutas frescas.',
-      image: 'https://cupofyum.com/uploads/images/000/056/247/56247-pavlova-9a031f2ee8c2ebf9d6d4f38c477c140f.jpg', caption: 'mini pavlova ‧ frutas & chantilly',
+      image: 'https://images.pexels.com/photos/34552001/pexels-photo-34552001.jpeg?cs=srgb&dl=pexels-anete-lusina-34552001.jpg&fm=jpg', caption: 'mini pavlova ‧ frutas & chantilly',
       ingredients: ['claras de ovo: 3 unidades','açúcar refinado: 180 g','amido de milho: 1 colher de chá','vinagre branco: 1 colher de chá','creme de leite fresco bem gelado: 200 ml','açúcar para o chantilly: 2 colheres de sopa','morangos e outras frutas: para decorar'],
       steps: ['Aqueça o forno a 120 °C e forre uma assadeira com papel-manteiga.','Bata as claras até começarem a formar picos. Acrescente o açúcar aos poucos, batendo até obter um merengue firme e brilhante.','Incorpore delicadamente o amido de milho e o vinagre.','Modele 6 discos com uma pequena cavidade no centro, deixando espaço entre eles.','Asse por aproximadamente 1 hora. Desligue o forno e deixe as pavlovas esfriarem lá dentro com a porta entreaberta.','Bata o creme de leite fresco com o açúcar até formar chantilly.','Recheie as pavlovas somente depois de frias e finalize com as frutas. Sirva logo após montar.'],
       translations:{
