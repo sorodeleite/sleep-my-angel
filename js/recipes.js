@@ -139,7 +139,7 @@
     {
       id: 'cheesecake-morango-potinho', title: 'cheesecake de morango no potinho', tag: 'doce',
       intro: 'camadas delicadas de biscoito, creme de cheesecake e geleia de morango fresquinha.',
-      image: 'assets/recips/cheesecake-morango.webp', caption: 'cheesecake de morango ‧ cremoso & fresquinho',
+      image: 'https://www.chefstrawberry.com/wp-content/uploads/2025/04/3V6EYTx.webp', caption: 'cheesecake de morango ‧ cremoso & fresquinho',
       ingredients: ['biscoito maisena: 150 g','manteiga derretida: 50 g','cream cheese: 200 g','leite condensado: 1/2 lata (aprox. 195 g)','creme de leite: 100 ml','essência de baunilha: 1 colher de chá','morangos: 150 g','açúcar: 3 colheres de sopa'],
       steps: ['Triture os biscoitos até formar uma farofinha e misture com a manteiga derretida.','Divida a farofinha entre 4 potinhos e pressione levemente para formar a base.','Bata o cream cheese, o leite condensado, o creme de leite e a baunilha até obter um creme liso.','Pique os morangos e leve ao fogo com o açúcar, mexendo até formar uma geleia. Deixe esfriar completamente.','Distribua o creme sobre a base de biscoito e finalize com a geleia fria.','Leve à geladeira por pelo menos 3 horas antes de servir.'],
       translations: {
@@ -150,7 +150,7 @@
     {
       id: 'pudim-morango', title: 'pudim de morango', tag: 'doce',
       intro: 'um pudim rosadinho, macio e geladinho, com uma caldinha brilhante de morango.',
-      image: 'assets/recips/pudim-morango.webp', caption: 'pudim de morango ‧ delicado & geladinho',
+      image: 'https://morinaga.id/source/puding-buah-saus-madu.jpg', caption: 'pudim de morango ‧ delicado & geladinho',
       ingredients: ['gelatina sabor morango: 1 pacote (20–25 g)','água quente: 250 ml','leite condensado: 1 lata (395 g)','creme de leite: 1 caixa (200 g)','leite integral: 300 ml','morangos frescos: para decorar'],
       steps: ['Dissolva completamente a gelatina na água quente.','No liquidificador, bata a gelatina dissolvida com o leite condensado, o creme de leite e o leite por cerca de 2 minutos.','Despeje em uma forma levemente untada com óleo e retire o excesso com papel-toalha.','Leve à geladeira por pelo menos 4 horas, ou até ficar firme.','Desenforme com cuidado e decore com morangos frescos. Mantenha refrigerado até servir.'],
       translations: {
@@ -161,7 +161,7 @@
     {
       id: 'mini-pizza', title: 'mini pizzas', tag: 'salgado',
       intro: 'mini pizzas fofinhas, com molho de tomate, queijo derretido e orégano.',
-      image: 'assets/recips/mini-pizza.webp', caption: 'mini pizzas ‧ queijo & orégano',
+      image: 'https://www.arise-app.com/images/dishes/pt/mini-pizza-de-calabresa-14wgs8.webp', caption: 'mini pizzas ‧ queijo & orégano',
       ingredients: ['farinha de trigo: 250 g','fermento biológico seco: 5 g','água morna: 150 ml','azeite: 1 colher de sopa','açúcar: 1 colher de chá','sal: 1/2 colher de chá','molho de tomate: 150 g','muçarela ralada: 200 g','tomate, azeitonas e orégano: a gosto'],
       steps: ['Misture a água morna, o fermento e o açúcar. Aguarde 5 minutos.','Acrescente a farinha, o azeite e o sal. Misture e sove por cerca de 8 minutos, até obter uma massa lisa.','Cubra e deixe descansar por aproximadamente 1 hora, ou até dobrar de volume.','Abra a massa em uma superfície enfarinhada e corte 10 discos pequenos.','Coloque os discos em uma assadeira, espalhe o molho e distribua a muçarela e os recheios.','Finalize com orégano e asse em forno preaquecido a 200 °C por 15 a 20 minutos, até dourar.'],
       translations:{
@@ -172,7 +172,7 @@
     {
       id: 'mini-pavlova', title: 'mini pavlova', tag: 'doce',
       intro: 'suspiros delicados e crocantes por fora, macios por dentro, com chantilly e frutas frescas.',
-      image: 'assets/recips/mini-pavlova.webp', caption: 'mini pavlova ‧ frutas & chantilly',
+      image: 'https://cupofyum.com/uploads/images/000/056/247/56247-pavlova-9a031f2ee8c2ebf9d6d4f38c477c140f.jpg', caption: 'mini pavlova ‧ frutas & chantilly',
       ingredients: ['claras de ovo: 3 unidades','açúcar refinado: 180 g','amido de milho: 1 colher de chá','vinagre branco: 1 colher de chá','creme de leite fresco bem gelado: 200 ml','açúcar para o chantilly: 2 colheres de sopa','morangos e outras frutas: para decorar'],
       steps: ['Aqueça o forno a 120 °C e forre uma assadeira com papel-manteiga.','Bata as claras até começarem a formar picos. Acrescente o açúcar aos poucos, batendo até obter um merengue firme e brilhante.','Incorpore delicadamente o amido de milho e o vinagre.','Modele 6 discos com uma pequena cavidade no centro, deixando espaço entre eles.','Asse por aproximadamente 1 hora. Desligue o forno e deixe as pavlovas esfriarem lá dentro com a porta entreaberta.','Bata o creme de leite fresco com o açúcar até formar chantilly.','Recheie as pavlovas somente depois de frias e finalize com as frutas. Sirva logo após montar.'],
       translations:{
@@ -183,7 +183,7 @@
     {
       id: 'leite-morango', title: 'leite de morango', tag: 'bebida',
       intro: 'uma bebida rosinha, refrescante e frutada, feita com morangos de verdade.',
-      image: 'assets/recips/leite-morango.webp', caption: 'leite de morango ‧ geladinho & cremoso',
+      image: 'https://assets.usfoods.com/Product/Image/90037075/6df6899cc94efbf2777e874566adb344.jpg', caption: 'leite de morango ‧ geladinho & cremoso',
       ingredients: ['morangos maduros: 200 g','leite gelado: 400 ml','açúcar ou mel: 2 colheres de sopa (ou a gosto)','essência de baunilha: 1/2 colher de chá, opcional','gelo: a gosto'],
       steps: ['Lave os morangos, retire as folhas e corte em pedaços.','Bata os morangos com o açúcar ou mel até formar um purê.','Acrescente o leite gelado e a baunilha, se desejar. Bata até ficar homogêneo.','Sirva imediatamente em copos com gelo.'],
       translations:{
@@ -194,7 +194,7 @@
     {
       id: 'pao-de-queijo', title: 'pão de queijo caseiro', tag: 'salgado',
       intro: 'pãezinhos dourados por fora, macios por dentro e cheios de queijo.',
-      image: 'assets/recips/pao-de-queijo.webp', caption: 'pão de queijo ‧ quentinho & caseiro',
+      image: 'https://recipyx.app/images/recipes/pao-de-queijo.webp', caption: 'pão de queijo ‧ quentinho & caseiro',
       ingredients: ['polvilho doce: 250 g','polvilho azedo: 250 g','leite: 150 ml','água: 100 ml','óleo: 80 ml','sal: 1 colher de chá','ovos: 2 unidades','queijo meia-cura ou parmesão ralado: 200 g'],
       steps: ['Aqueça o leite, a água, o óleo e o sal até começar a ferver.','Coloque os polvilhos em uma tigela e despeje o líquido quente por cima, misturando até umedecer tudo.','Espere a massa amornar. Acrescente os ovos, um de cada vez, misturando bem.','Adicione o queijo e misture até formar uma massa uniforme e levemente pegajosa.','Com as mãos untadas, modele cerca de 20 bolinhas e coloque em uma assadeira, deixando espaço entre elas.','Asse em forno preaquecido a 180 °C por aproximadamente 25 minutos, até crescerem e dourarem.'],
       translations:{
