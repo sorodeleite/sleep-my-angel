@@ -520,13 +520,73 @@
 
 
     async importYouTubePlaylist() {
+      if (this.youtubeImportBusy || document.getElementById('youtube-playlist-import-dialog')) return;
+      const overlay = document.createElement('div');
+      overlay.id = 'youtube-playlist-import-dialog';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(35,25,30,.48);backdrop-filter:blur(5px);';
+      const panel = document.createElement('section');
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
+      panel.setAttribute('aria-labelledby', 'youtube-import-title');
+      panel.style.cssText = 'width:min(100%,440px);padding:25px;border-radius:22px;background:var(--card-bg,#fff);color:var(--text-color,#3f3540);box-shadow:0 18px 60px rgba(0,0,0,.22);';
+      const heading = document.createElement('h2');
+      heading.id = 'youtube-import-title';
+      heading.textContent = 'Importar playlist do YouTube';
+      heading.style.cssText = 'margin:0 0 8px;font-size:20px;';
+      const help = document.createElement('p');
+      help.textContent = 'Copie o link da playlist no YouTube e cole aqui embaixo.';
+      help.style.cssText = 'margin:0 0 18px;line-height:1.5;opacity:.78;font-size:14px;';
+      const label = document.createElement('label');
+      label.textContent = 'Link da playlist';
+      label.style.cssText = 'display:block;font-size:13px;font-weight:600;margin-bottom:7px;';
+      const input = document.createElement('input');
+      input.type = 'url';
+      input.id = 'youtube-playlist-url-input';
+      input.placeholder = 'https://www.youtube.com/playlist?list=...';
+      input.autocomplete = 'url';
+      input.inputMode = 'url';
+      input.style.cssText = 'box-sizing:border-box;width:100%;min-height:48px;padding:12px 14px;border:1px solid var(--border-color,#e7dce2);border-radius:12px;background:var(--input-bg,#fff);color:inherit;font:inherit;font-size:14px;';
+      label.appendChild(input);
+      const hint = document.createElement('p');
+      hint.textContent = 'A playlist precisa ser pública. Os vídeos serão listados no app e abertos no YouTube.';
+      hint.style.cssText = 'margin:9px 0 20px;font-size:12px;line-height:1.45;opacity:.68;';
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;';
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.textContent = 'Cancelar';
+      cancel.className = 'btn-secondary';
+      const submit = document.createElement('button');
+      submit.type = 'button';
+      submit.textContent = 'Importar playlist';
+      submit.className = 'btn-secondary';
+      submit.style.cssText = 'font-weight:700;';
+      actions.append(cancel, submit);
+      panel.append(heading, help, label, hint, actions);
+      overlay.appendChild(panel);
+      document.body.appendChild(overlay);
+      const close = () => overlay.remove();
+      cancel.addEventListener('click', close);
+      overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+      const onKey = (event) => { if (event.key === 'Escape') { close(); document.removeEventListener('keydown', onKey); } };
+      document.addEventListener('keydown', onKey);
+      input.addEventListener('keydown', (event) => { if (event.key === 'Enter') submit.click(); });
+      input.focus();
+      submit.addEventListener('click', async () => {
+        const rawUrl = input.value.trim();
+        if (!rawUrl) { input.focus(); SMA.toast('cole o link da playlist primeiro', 'error'); return; }
+        let playlistId = '';
+        try { playlistId = new URL(rawUrl).searchParams.get('list') || ''; }
+        catch (error) { SMA.toast('esse link não parece válido', 'error'); return; }
+        if (!/^[A-Za-z0-9_-]{10,}$/.test(playlistId)) { SMA.toast('não encontrei o código da playlist nesse link', 'error'); return; }
+        close();
+        document.removeEventListener('keydown', onKey);
+        await this.fetchYouTubePlaylist(playlistId);
+      });
+    }
+
+    async fetchYouTubePlaylist(playlistId) {
       if (this.youtubeImportBusy) return;
-      const rawUrl = window.prompt('cole o link da playlist pública do YouTube:');
-      if (!rawUrl) return;
-      let playlistId = '';
-      try { playlistId = new URL(rawUrl.trim()).searchParams.get('list') || ''; }
-      catch (error) { SMA.toast('esse link não parece válido', 'error'); return; }
-      if (!/^[A-Za-z0-9_-]{10,}$/.test(playlistId)) { SMA.toast('não encontrei o código da playlist nesse link', 'error'); return; }
       this.youtubeImportBusy = true;
       SMA.toast('buscando a playlist…');
       const instances = ['https://inv.nadeko.net','https://invidious.nerdvpn.de','https://yt.chocolatemoo53.com','https://invidious.tiekoetter.com'];
