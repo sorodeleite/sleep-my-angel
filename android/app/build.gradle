@@ -44,8 +44,6 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (hasStableKeystore) {
                 signingConfig signingConfigs.release
-            } else {
-                throw new GradleException("Release signing is not configured. Keep the signing key outside Git and provide android/keystore.properties locally.")
             }
         }
     }
