@@ -636,7 +636,7 @@
         }
       }
 
-      if (visible.length === 0) {
+      if (visible.length === 0 && !(playlist && playlist.youtubeItems && playlist.youtubeItems.length)) {
         this.grid.appendChild(this.emptyState(playlist
           ? 'essa playlist ainda não tem sons'
           : 'nada por aqui ainda ‧°'));
@@ -746,8 +746,9 @@
       dot.className = 'card-dot';
       dot.style.backgroundColor = track.color || '#a1a1aa';
       const text = document.createElement('span');
+      const playlistItemCount = track.trackIds.length + (track.youtubeItems || []).length;
       text.textContent = track.isPlaylist
-        ? track.trackIds.length + (track.trackIds.length === 1 ? ' som' : ' sons')
+        ? playlistItemCount + (playlistItemCount === 1 ? ' item' : ' itens')
         : (track.artist || 'áudio ‧ ' + (CATEGORY_LABELS[track.category] || track.category));
       text.title = text.textContent;
       subtitle.appendChild(dot);
