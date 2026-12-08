@@ -348,10 +348,7 @@
       });
 
       SMA.select('#btn-add-playlist')?.addEventListener('click', function () {
-        self.openPlaylistModal();
-      });
-      SMA.select('#btn-import-youtube-playlist')?.addEventListener('click', function () {
-        self.importYouTubePlaylist();
+        self.openPlaylistAddMenu();
       });
 
       SMA.select('#modal-cancel-playlist')?.addEventListener('click', function () {
@@ -519,6 +516,38 @@
     }
 
 
+    openPlaylistAddMenu() {
+      if (document.getElementById('playlist-add-menu')) return;
+      const overlay = document.createElement('div');
+      overlay.id = 'playlist-add-menu';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(35,25,30,.42);backdrop-filter:blur(4px);';
+      const panel = document.createElement('section');
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
+      panel.setAttribute('aria-label', 'Adicionar à biblioteca');
+      panel.style.cssText = 'width:min(100%,360px);padding:20px;border-radius:20px;background:var(--card-bg,#fff);color:var(--text-color,#3f3540);box-shadow:0 18px 60px rgba(0,0,0,.2);';
+      const heading = document.createElement('h2');
+      heading.textContent = 'Adicionar à biblioteca';
+      heading.style.cssText = 'margin:0 0 14px;font-size:18px;';
+      const create = document.createElement('button');
+      create.type = 'button';
+      create.className = 'btn-secondary';
+      create.textContent = '＋ Criar playlist';
+      create.style.cssText = 'display:block;width:100%;margin-bottom:9px;text-align:left;padding:13px 15px;';
+      const youtube = document.createElement('button');
+      youtube.type = 'button';
+      youtube.className = 'btn-secondary';
+      youtube.textContent = '▶ Importar playlist do YouTube';
+      youtube.style.cssText = 'display:block;width:100%;text-align:left;padding:13px 15px;';
+      const close = () => overlay.remove();
+      create.addEventListener('click', () => { close(); this.openPlaylistModal(); });
+      youtube.addEventListener('click', () => { close(); this.importYouTubePlaylist(); });
+      overlay.addEventListener('click', (event) => { if (event.target === overlay) close(); });
+      panel.append(heading, create, youtube);
+      overlay.appendChild(panel);
+      document.body.appendChild(overlay);
+    }
+
     async importYouTubePlaylist() {
       if (this.youtubeImportBusy || document.getElementById('youtube-playlist-import-dialog')) return;
       const overlay = document.createElement('div');
@@ -637,6 +666,35 @@
         data = null;
       } finally {
         this.youtubeImportBusy = false;
+      }
+
+      if (!data) {
+        try {
+          const feedUrl = 'https://www.youtube.com/feeds/videos.xml?playlist_id=' + encodeURIComponent(playlistId);
+          let feedText = '';
+          if (nativeHttp && typeof nativeHttp.get === 'function') {
+            const response = await nativeHttp.get({ url: feedUrl, headers: { Accept: 'application/atom+xml, application/xml, text/xml' }, responseType: 'text', connectTimeout: 15000, readTimeout: 15000 });
+            if (response.status >= 200 && response.status < 300) feedText = typeof response.data === 'string' ? response.data : String(response.data || '');
+          } else {
+            const response = await fetch(feedUrl, { headers: { Accept: 'application/atom+xml, application/xml, text/xml' }, cache: 'no-store' });
+            if (response.ok) feedText = await response.text();
+          }
+          if (feedText) {
+            const xml = new DOMParser().parseFromString(feedText, 'application/xml');
+            if (!xml.querySelector('parsererror')) {
+              const entries = Array.from(xml.getElementsByTagName('entry'));
+              const videos = entries.map((entry) => {
+                const nodes = Array.from(entry.getElementsByTagName('*'));
+                const idNode = nodes.find((node) => node.localName === 'videoId');
+                const titleNode = nodes.find((node) => node.localName === 'title');
+                const authorNode = nodes.find((node) => node.localName === 'name');
+                return { videoId: idNode ? idNode.textContent.trim() : '', title: titleNode ? titleNode.textContent.trim() : 'vídeo sem título', author: authorNode ? authorNode.textContent.trim() : '' };
+              }).filter((video) => video.videoId);
+              const feedTitle = xml.getElementsByTagName('title')[0];
+              if (videos.length) data = { title: feedTitle ? feedTitle.textContent.trim() : 'Playlist do YouTube', author: '', videos: videos };
+            }
+          }
+        } catch (error) {}
       }
 
       if (!data) {
