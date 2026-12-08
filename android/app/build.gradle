@@ -13,7 +13,7 @@ android {
     namespace = "com.u3unicornios.sleepmyangel"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.u3unicornios.sleepmyangel"
+        applicationId "com.u3unicornios.sleepmyangel.youtubetest"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 11528
