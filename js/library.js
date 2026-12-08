@@ -619,8 +619,8 @@
       this.youtubeImportBusy = true;
       SMA.toast('buscando a playlist…');
       let data = null;
+      const nativeHttp = window.Capacitor?.Plugins?.CapacitorHttp || window.CapacitorHttp;
       try {
-        const nativeHttp = window.Capacitor?.Plugins?.CapacitorHttp || window.CapacitorHttp;
         const requestJson = async (url) => {
           if (nativeHttp && typeof nativeHttp.get === 'function') {
             const response = await nativeHttp.get({ url, headers: { Accept: 'application/json' }, connectTimeout: 12000, readTimeout: 12000 });
