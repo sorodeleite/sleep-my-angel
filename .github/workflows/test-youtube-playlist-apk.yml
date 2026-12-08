@@ -1,4 +1,5 @@
 name: Test APK - YouTube playlist import
+# Rebuild after importer menu and RSS fallback changes
 
 on:
   push:
