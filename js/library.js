@@ -653,14 +653,43 @@
         } catch (error) {}
 
         const uniqueInstances = [...new Set(instances)];
+        const collectedVideos = new Map();
+        let playlistInfo = null;
         for (const instance of uniqueInstances) {
-          try {
-            const candidate = await requestJson(instance + '/api/v1/playlists/' + encodeURIComponent(playlistId) + '?page=1');
-            if (candidate && Array.isArray(candidate.videos) && candidate.videos.length) {
-              data = candidate;
+          let instanceVideos = [];
+          let instanceInfo = null;
+          let instanceWorked = false;
+          for (let page = 1; page <= 50; page += 1) {
+            try {
+              const candidate = await requestJson(instance + '/api/v1/playlists/' + encodeURIComponent(playlistId) + '?page=' + page);
+              if (!candidate || !Array.isArray(candidate.videos)) break;
+              instanceWorked = true;
+              if (!instanceInfo) instanceInfo = candidate;
+              if (candidate.videos.length === 0) break;
+              instanceVideos = instanceVideos.concat(candidate.videos);
+              if (candidate.videos.length < 100) {
+                // Some Invidious instances return smaller pages; request the next
+                // page rather than assuming the first response is the whole playlist.
+                continue;
+              }
+            } catch (error) {
               break;
             }
-          } catch (error) {}
+          }
+          if (instanceWorked) {
+            instanceVideos.forEach((video) => {
+              const videoId = String(video.videoId || video.video_id || '');
+              if (videoId && !collectedVideos.has(videoId)) collectedVideos.set(videoId, video);
+            });
+            if (!playlistInfo) playlistInfo = instanceInfo;
+            // A complete response normally reaches an empty page. Keep trying
+            // other instances too, so a server with a truncated response cannot
+            // silently limit the import to its first batch.
+            if (collectedVideos.size >= Number(instanceInfo && (instanceInfo.videoCount || instanceInfo.video_count) || 0)) break;
+          }
+        }
+        if (collectedVideos.size) {
+          data = Object.assign({}, playlistInfo || {}, { videos: Array.from(collectedVideos.values()) });
         }
       } catch (error) {
         data = null;
