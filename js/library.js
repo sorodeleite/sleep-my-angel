@@ -82,6 +82,7 @@
       this.contextName = SMA.select('#library-context-name');
       this.contextCount = SMA.select('#library-context-count');
       this.playlistModal = SMA.select('#modal-playlist');
+      this.youtubeImportBusy = false;
       this.playlistName = SMA.select('#playlist-name-input');
       this.playlistTracks = SMA.select('#playlist-track-list');
       this.playlistHint = SMA.select('#playlist-selection-hint');
@@ -153,7 +154,9 @@
             color: playlist.color || '#e2ece0',
             coverMediaId: String(playlist.coverMediaId || ''),
             cover: '',
-            trackIds: Array.isArray(playlist.trackIds) ? playlist.trackIds.map(String) : []
+            trackIds: Array.isArray(playlist.trackIds) ? playlist.trackIds.map(String) : [],
+            youtubePlaylistId: String(playlist.youtubePlaylistId || ''),
+            youtubeItems: Array.isArray(playlist.youtubeItems) ? playlist.youtubeItems.filter((item) => item && item.videoId).map((item) => ({ title: String(item.title || 'vídeo'), videoId: String(item.videoId), author: String(item.author || '') })) : []
           };
         });
     }
@@ -347,6 +350,9 @@
       SMA.select('#btn-add-playlist')?.addEventListener('click', function () {
         self.openPlaylistModal();
       });
+      SMA.select('#btn-import-youtube-playlist')?.addEventListener('click', function () {
+        self.importYouTubePlaylist();
+      });
 
       SMA.select('#modal-cancel-playlist')?.addEventListener('click', function () {
         self.playlistModal.classList.remove('open');
@@ -512,6 +518,50 @@
       }
     }
 
+
+    async importYouTubePlaylist() {
+      if (this.youtubeImportBusy) return;
+      const rawUrl = window.prompt('cole o link da playlist pública do YouTube:');
+      if (!rawUrl) return;
+      let playlistId = '';
+      try { playlistId = new URL(rawUrl.trim()).searchParams.get('list') || ''; }
+      catch (error) { SMA.toast('esse link não parece válido', 'error'); return; }
+      if (!/^[A-Za-z0-9_-]{10,}$/.test(playlistId)) { SMA.toast('não encontrei o código da playlist nesse link', 'error'); return; }
+      this.youtubeImportBusy = true;
+      SMA.toast('buscando a playlist…');
+      const instances = ['https://inv.nadeko.net','https://invidious.nerdvpn.de','https://yt.chocolatemoo53.com','https://invidious.tiekoetter.com'];
+      let data = null;
+      for (const instance of instances) {
+        try {
+          const response = await fetch(instance + '/api/v1/playlists/' + encodeURIComponent(playlistId) + '?page=1', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+          if (!response.ok) continue;
+          const candidate = await response.json();
+          if (candidate && Array.isArray(candidate.videos) && candidate.videos.length) { data = candidate; break; }
+        } catch (error) { continue; }
+      }
+      this.youtubeImportBusy = false;
+      if (!data) { SMA.toast('não consegui ler essa playlist agora. o serviço público pode estar indisponível ou a playlist pode ser privada.', 'error'); return; }
+      const items = data.videos.map((video) => ({ title: String(video.title || 'vídeo sem título'), videoId: String(video.videoId || ''), author: String(video.author || data.author || '') })).filter((video) => video.videoId);
+      if (!items.length) { SMA.toast('essa playlist não retornou vídeos para importar', 'error'); return; }
+      const name = String(data.title || 'Playlist do YouTube').slice(0, 60);
+      const existing = this.playlists.find((item) => item.youtubePlaylistId === playlistId);
+      const playlist = existing || { id: 'youtube-' + playlistId, name, color: '#fbe6eb', coverMediaId: '', cover: '', trackIds: [], youtubeItems: [], youtubePlaylistId: playlistId };
+      playlist.name = name;
+      playlist.youtubePlaylistId = playlistId;
+      playlist.youtubeItems = items;
+      if (!existing) this.playlists.push(playlist);
+      if (!this.persistPlaylists()) {
+        if (!existing) this.playlists.pop();
+        SMA.toast('não consegui salvar essa playlist no aparelho', 'error');
+        return;
+      }
+      this.filter = 'playlists';
+      this.activePlaylistId = null;
+      SMA.selectAll('.filter-pill').forEach((pill) => pill.classList.toggle('active', pill.dataset.filter === 'playlists'));
+      this.render();
+      SMA.toast(items.length + ' vídeos importados para a biblioteca ♡');
+    }
+
     playlistCards() {
       const self = this;
       return this.playlists.map(function (playlist) {
@@ -524,6 +574,7 @@
           builtin: Boolean(playlist.builtin) || playlist.id === CORVO_SECO.id,
           color: playlist.color,
           trackIds: playlist.trackIds,
+          youtubeItems: playlist.youtubeItems || [],
           cover: playlist.cover || self.coverFor(playlist.id),
           fileUrl: ''
         };
@@ -580,7 +631,8 @@
         this.context.hidden = !playlist;
         if (playlist) {
           this.contextName.textContent = playlist.name;
-          this.contextCount.textContent = playlist.trackIds.length + (playlist.trackIds.length === 1 ? ' som' : ' sons');
+          const totalItems = playlist.trackIds.length + (playlist.youtubeItems || []).length;
+          this.contextCount.textContent = totalItems + (totalItems === 1 ? ' item' : ' itens');
         }
       }
 
@@ -595,6 +647,35 @@
         this.grid.appendChild(this.buildCard(track, playlist));
       });
 
+      if (playlist && Array.isArray(playlist.youtubeItems)) {
+        playlist.youtubeItems.forEach((item) => {
+          const card = document.createElement('article');
+          card.className = 'music-card youtube-import-card';
+          const cover = document.createElement('div');
+          cover.className = 'card-cover playlist-cover';
+          cover.style.backgroundColor = '#fbe6eb';
+          cover.textContent = '▶';
+          card.appendChild(cover);
+          const title = document.createElement('div');
+          title.className = 'card-title';
+          title.textContent = item.title;
+          card.appendChild(title);
+          const subtitle = document.createElement('div');
+          subtitle.className = 'card-sub';
+          subtitle.textContent = item.author || 'YouTube';
+          card.appendChild(subtitle);
+          const open = document.createElement('button');
+          open.type = 'button';
+          open.className = 'btn-secondary';
+          open.textContent = 'Abrir no YouTube';
+          open.addEventListener('click', function (event) {
+            event.stopPropagation();
+            window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(item.videoId), '_blank', 'noopener');
+          });
+          card.appendChild(open);
+          this.grid.appendChild(card);
+        });
+      }
       this.markPlaying(this.player.current());
     }
 
@@ -973,7 +1054,9 @@
         name: playlist.name,
         color: playlist.color,
         coverMediaId: playlist.coverMediaId || '',
-        trackIds: playlist.trackIds
+        trackIds: playlist.trackIds,
+        youtubePlaylistId: playlist.youtubePlaylistId || '',
+        youtubeItems: (playlist.youtubeItems || []).map((item) => ({ title: item.title, videoId: item.videoId, author: item.author || '' }))
       }));
       return SMA.writeJSON('custom_playlists', saved);
     }
