@@ -589,18 +589,60 @@
       if (this.youtubeImportBusy) return;
       this.youtubeImportBusy = true;
       SMA.toast('buscando a playlist…');
-      const instances = ['https://inv.nadeko.net','https://invidious.nerdvpn.de','https://yt.chocolatemoo53.com','https://invidious.tiekoetter.com'];
       let data = null;
-      for (const instance of instances) {
+      try {
+        const nativeHttp = window.Capacitor?.Plugins?.CapacitorHttp || window.CapacitorHttp;
+        const requestJson = async (url) => {
+          if (nativeHttp && typeof nativeHttp.get === 'function') {
+            const response = await nativeHttp.get({ url, headers: { Accept: 'application/json' }, connectTimeout: 12000, readTimeout: 12000 });
+            if (response.status < 200 || response.status >= 300) throw new Error('HTTP ' + response.status);
+            return typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
+          }
+          const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        };
+
+        const instances = [
+          'https://invidious.nerdvpn.de',
+          'https://yt.chocolatemoo53.com',
+          'https://invidious.tiekoetter.com',
+          'https://inv.nadeko.net',
+          'https://invidious.privacyredirect.com',
+          'https://invidious.fdn.fr'
+        ];
+
         try {
-          const response = await fetch(instance + '/api/v1/playlists/' + encodeURIComponent(playlistId) + '?page=1', { headers: { Accept: 'application/json' }, cache: 'no-store' });
-          if (!response.ok) continue;
-          const candidate = await response.json();
-          if (candidate && Array.isArray(candidate.videos) && candidate.videos.length) { data = candidate; break; }
-        } catch (error) { continue; }
+          const directory = await requestJson('https://api.invidious.io/instances.json?pretty=1&sort_by=health');
+          if (Array.isArray(directory)) {
+            const dynamicInstances = directory
+              .filter((entry) => Array.isArray(entry) && entry[1] && entry[1].type === 'https')
+              .map((entry) => 'https://' + String(entry[0]).replace(/^https?:\\/\\//, '').replace(/\\/$/, ''))
+              .filter((url) => !/\\s/.test(url));
+            instances.unshift(...dynamicInstances.slice(0, 12));
+          }
+        } catch (error) {}
+
+        const uniqueInstances = [...new Set(instances)];
+        for (const instance of uniqueInstances) {
+          try {
+            const candidate = await requestJson(instance + '/api/v1/playlists/' + encodeURIComponent(playlistId) + '?page=1');
+            if (candidate && Array.isArray(candidate.videos) && candidate.videos.length) {
+              data = candidate;
+              break;
+            }
+          } catch (error) {}
+        }
+      } catch (error) {
+        data = null;
+      } finally {
+        this.youtubeImportBusy = false;
       }
-      this.youtubeImportBusy = false;
-      if (!data) { SMA.toast('não consegui ler essa playlist agora. o serviço público pode estar indisponível ou a playlist pode ser privada.', 'error'); return; }
+
+      if (!data) {
+        SMA.toast('não consegui acessar os servidores do YouTube agora. tente novamente mais tarde; a playlist não foi alterada.', 'error');
+        return;
+      }
       const items = data.videos.map((video) => ({ title: String(video.title || 'vídeo sem título'), videoId: String(video.videoId || ''), author: String(video.author || data.author || '') })).filter((video) => video.videoId);
       if (!items.length) { SMA.toast('essa playlist não retornou vídeos para importar', 'error'); return; }
       const name = String(data.title || 'Playlist do YouTube').slice(0, 60);
