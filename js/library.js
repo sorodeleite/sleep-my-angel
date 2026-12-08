@@ -617,8 +617,8 @@
           if (Array.isArray(directory)) {
             const dynamicInstances = directory
               .filter((entry) => Array.isArray(entry) && entry[1] && entry[1].type === 'https')
-              .map((entry) => 'https://' + String(entry[0]).replace(/^https?:\\/\\//, '').replace(/\\/$/, ''))
-              .filter((url) => !/\\s/.test(url));
+              .map((entry) => 'https://' + String(entry[0]).replace(/^https?:[/][/]/, '').replace(/[/]$/, ''))
+              .filter((url) => !url.includes(' '));
             instances.unshift(...dynamicInstances.slice(0, 12));
           }
         } catch (error) {}
