@@ -49,7 +49,7 @@ public class YoutubeAudioPlugin extends Plugin {
                     YoutubeDL.getInstance().init(getContext());
                     FFmpeg.getInstance().init(getContext());
                     try {
-                        YoutubeDL.getInstance().updateYoutubeDL(getContext(), YoutubeDL.UpdateChannel.NIGHTLY);
+                        YoutubeDL.getInstance().updateYoutubeDL(getContext(), YoutubeDL.UpdateChannel._NIGHTLY);
                     } catch (Exception updateError) {
                         Log.w(TAG, "yt-dlp nightly update failed; using bundled version", updateError);
                     }
