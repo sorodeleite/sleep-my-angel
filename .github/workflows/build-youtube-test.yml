@@ -32,8 +32,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: youtube-audio-test-apk
-  cancel-in-progress: true
+  group: youtube-audio-test-apk-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
