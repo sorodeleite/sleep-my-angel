@@ -1204,7 +1204,7 @@
         const format = info.chooseFormat({ type: 'audio', quality: 'best' });
         if (!format || !format.mime_type) throw new Error('o YouTube não disponibilizou um formato de áudio compatível');
         button.textContent = 'Baixando áudio…';
-        const stream = await info.download({ type: 'audio', quality: 'best', format: 'any' });
+        const stream = await info.download({ type: 'audio', itag: format.itag });
         if (!stream || typeof stream.getReader !== 'function') throw new Error('o YouTube não entregou um fluxo de áudio válido');
         const reader = stream.getReader();
         const chunks = [];
@@ -1235,6 +1235,8 @@
         this.render();
         SMA.toast('áudio baixado e salvo para ouvir offline ♡');
       } catch (error) {
+        this.youtubeClientPromise = null;
+        if (this.youtubeModulePromise && !this.youtubeClientPromise) this.youtubeModulePromise = this.youtubeModulePromise;
         item.offlineAudioId = previousId;
         item.fileUrl = previousFileUrl;
         item.fileName = previousFileName;
