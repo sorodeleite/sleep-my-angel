@@ -1183,7 +1183,7 @@
       const previousFileName = item.fileName || '';
       try {
         if (!this.youtubeModulePromise) {
-          this.youtubeModulePromise = import('https://cdn.jsdelivr.net/npm/youtubei.js@18.3.0/bundle/browser.js').then((module) => {
+          this.youtubeModulePromise = import('../assets/vendor/youtubei-browser.js').then((module) => {
             if (!module.Innertube || !module.Platform) throw new Error('a biblioteca de conexão com o YouTube não carregou corretamente');
             module.Platform.shim.eval = async (script) => new Function(script.output)();
             return module;
