@@ -1190,59 +1190,83 @@
           });
         }
         const youtubeModule = await this.youtubeModulePromise;
-        const clientTypes = ['IOS', 'ANDROID'];
+        const clientTypes = ['ANDROID_VR', 'IOS', 'ANDROID'];
         let format = null;
         let chunks = [];
         let totalBytes = 0;
-        let lastDownloadError = null;
+        const downloadErrors = [];
         for (const clientType of clientTypes) {
+          let youtube = null;
           try {
             button.textContent = 'Conectando (' + clientType + ')…';
-            const youtube = await youtubeModule.Innertube.create({
+            youtube = await youtubeModule.Innertube.create({
               lang: 'pt-BR',
               location: 'BR',
               client_type: clientType,
               retrieve_player: true
             });
             const info = await youtube.getBasicInfo(item.videoId);
-            const candidate = info.chooseFormat({ type: 'audio', quality: 'best' });
-            if (!candidate || !candidate.mime_type) {
-              throw new Error('este perfil não ofereceu um formato de áudio');
+            const streamingData = info.streaming_data || {};
+            const rawFormats = [
+              ...(Array.isArray(streamingData.adaptive_formats) ? streamingData.adaptive_formats : []),
+              ...(Array.isArray(streamingData.formats) ? streamingData.formats : [])
+            ];
+            const audioFormats = rawFormats.filter((entry) =>
+              entry && entry.mime_type && /^audio\\//i.test(String(entry.mime_type))
+            );
+            const preferred = info.chooseFormat({ type: 'audio', quality: 'best' });
+            if (preferred && !audioFormats.some((entry) => String(entry.itag) === String(preferred.itag))) {
+              audioFormats.push(preferred);
             }
-            const hasDirectSource = Boolean(candidate.url || candidate.signature_cipher || candidate.cipher);
-            if (!hasDirectSource) {
-              console.warn('[YouTube audio download] formato sem URL direta; tentando outro perfil', {
-                clientType,
-                itag: candidate.itag,
-                mimeType: candidate.mime_type
-              });
-              throw new Error('o perfil ' + clientType + ' recebeu um fluxo SABR sem URL direta');
+            audioFormats.sort((left, right) => Number(right.bitrate || 0) - Number(left.bitrate || 0));
+            if (!audioFormats.length) {
+              throw new Error('nenhum formato de áudio foi retornado por esse perfil');
             }
-            button.textContent = 'Baixando áudio (' + clientType + ')…';
-            const stream = await info.download({ type: 'audio', itag: candidate.itag });
-            if (!stream || typeof stream.getReader !== 'function') {
-              throw new Error('o YouTube não entregou um fluxo de áudio válido');
-            }
-            const reader = stream.getReader();
-            const candidateChunks = [];
-            let candidateBytes = 0;
-            while (true) {
-              const result = await reader.read();
-              if (result.done) break;
-              if (result.value && result.value.byteLength) {
-                candidateChunks.push(result.value);
-                candidateBytes += result.value.byteLength;
-                button.textContent = 'Baixando… ' + (candidateBytes / 1048576).toFixed(1) + ' MB';
+            let profileSucceeded = false;
+            for (const candidate of audioFormats) {
+              try {
+                let resolvedUrl = candidate.url || '';
+                if (!resolvedUrl && typeof candidate.decipher === 'function') {
+                  const player = youtube.session && youtube.session.player;
+                  if (player) resolvedUrl = await candidate.decipher(player);
+                }
+                if (!resolvedUrl && !candidate.signature_cipher && !candidate.cipher) {
+                  downloadErrors.push(clientType + '/' + candidate.itag + ': formato sem URL (possível SABR)');
+                  continue;
+                }
+                button.textContent = 'Baixando áudio (' + clientType + ', ' + candidate.itag + ')…';
+                const stream = await info.download({ type: 'audio', itag: candidate.itag });
+                if (!stream || typeof stream.getReader !== 'function') {
+                  throw new Error('o YouTube não entregou um fluxo de áudio válido');
+                }
+                const reader = stream.getReader();
+                const candidateChunks = [];
+                let candidateBytes = 0;
+                while (true) {
+                  const result = await reader.read();
+                  if (result.done) break;
+                  if (result.value && result.value.byteLength) {
+                    candidateChunks.push(result.value);
+                    candidateBytes += result.value.byteLength;
+                    button.textContent = 'Baixando… ' + (candidateBytes / 1048576).toFixed(1) + ' MB';
+                  }
+                }
+                if (!candidateBytes) throw new Error('o arquivo recebido está vazio');
+                format = candidate;
+                chunks = candidateChunks;
+                totalBytes = candidateBytes;
+                this.youtubeClientPromise = Promise.resolve(youtube);
+                profileSucceeded = true;
+                break;
+              } catch (candidateError) {
+                downloadErrors.push(clientType + '/' + candidate.itag + ': ' + (candidateError && candidateError.message ? candidateError.message : 'falha no formato'));
+                console.warn('[YouTube audio download] formato ' + clientType + '/' + candidate.itag + ' falhou:', candidateError);
               }
             }
-            if (!candidateBytes) throw new Error('o arquivo recebido está vazio');
-            format = candidate;
-            chunks = candidateChunks;
-            totalBytes = candidateBytes;
-            this.youtubeClientPromise = Promise.resolve(youtube);
-            break;
+            if (profileSucceeded) break;
+            throw new Error('nenhum dos ' + audioFormats.length + ' formatos de áudio deste perfil pôde ser baixado');
           } catch (error) {
-            lastDownloadError = error;
+            downloadErrors.push(clientType + ': ' + (error && error.message ? error.message : 'falha de conexão'));
             console.warn('[YouTube audio download] perfil ' + clientType + ' falhou:', error);
             if (clientType !== clientTypes[clientTypes.length - 1]) button.textContent = 'Tentando outro perfil…';
           }
