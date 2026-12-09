@@ -1202,7 +1202,7 @@
         const blob = await response.blob();
         if (!blob || !blob.size) throw new Error('o arquivo de áudio baixado está vazio');
         const mimeType = blob.type || nativeResult.mimeType || 'audio/mp4';
-        const extension = /\\.([a-z0-9]+)$/i.exec(nativeResult.name || '')?.[1] || (mimeType.includes('webm') ? 'webm' : 'm4a');
+        const extension = /\.([a-z0-9]+)$/i.exec(nativeResult.name || '')?.[1] || (mimeType.includes('webm') ? 'webm' : 'm4a');
         const safeTitle = String(item.title || 'audio').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 90) || 'audio';
         const file = new File([blob], safeTitle + '.' + extension, { type: mimeType });
         const totalBytes = blob.size;
