@@ -979,11 +979,13 @@
               return;
             }
             let audioId = '';
+            const previousId = item.offlineAudioId;
+            const previousFileUrl = item.fileUrl;
+            const previousFileName = item.fileName;
             try {
               audioId = await SMA.audioStore.put(file);
               const record = await SMA.audioStore.get(audioId);
               if (!record || !record.blob) throw new Error('não foi possível verificar o áudio salvo');
-              const previousId = item.offlineAudioId;
               item.offlineAudioId = audioId;
               item.fileUrl = SMA.audioStore.url(audioId, record.blob);
               item.fileName = record.name || file.name;
@@ -992,6 +994,9 @@
               this.render();
               SMA.toast('áudio salvo para ouvir offline ♡');
             } catch (error) {
+              item.offlineAudioId = previousId || '';
+              item.fileUrl = previousFileUrl || '';
+              item.fileName = previousFileName || '';
               if (audioId) await SMA.audioStore.remove(audioId).catch(() => {});
               SMA.toast('não consegui salvar esse áudio. confira o espaço disponível.', 'error');
             }
