@@ -1236,7 +1236,7 @@
         SMA.toast('áudio baixado e salvo para ouvir offline ♡');
       } catch (error) {
         this.youtubeClientPromise = null;
-        if (this.youtubeModulePromise && !this.youtubeClientPromise) this.youtubeModulePromise = this.youtubeModulePromise;
+        this.youtubeModulePromise = null;
         item.offlineAudioId = previousId;
         item.fileUrl = previousFileUrl;
         item.fileName = previousFileName;
