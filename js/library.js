@@ -1212,7 +1212,7 @@
               ...(Array.isArray(streamingData.formats) ? streamingData.formats : [])
             ];
             const audioFormats = rawFormats.filter((entry) =>
-              entry && entry.mime_type && /^audio\\//i.test(String(entry.mime_type))
+              entry && entry.mime_type && String(entry.mime_type).toLowerCase().startsWith('audio/')
             );
             const preferred = info.chooseFormat({ type: 'audio', quality: 'best' });
             if (preferred && !audioFormats.some((entry) => String(entry.itag) === String(preferred.itag))) {
