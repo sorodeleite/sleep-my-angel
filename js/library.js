@@ -108,6 +108,7 @@
       this.bind();
       await this.loadTracks();
       await this.loadImports();
+      await this.loadPlaylistOfflineAudio();
       await this.applyOverrides();
       this.ensureCorvoSeco();
       this.render();
@@ -156,7 +157,7 @@
             cover: '',
             trackIds: Array.isArray(playlist.trackIds) ? playlist.trackIds.map(String) : [],
             youtubePlaylistId: String(playlist.youtubePlaylistId || ''),
-            youtubeItems: Array.isArray(playlist.youtubeItems) ? playlist.youtubeItems.filter((item) => item && item.videoId).map((item) => ({ title: String(item.title || 'vídeo'), videoId: String(item.videoId), author: String(item.author || '') })) : []
+            youtubeItems: Array.isArray(playlist.youtubeItems) ? playlist.youtubeItems.filter((item) => item && item.videoId).map((item) => ({ title: String(item.title || 'vídeo'), videoId: String(item.videoId), author: String(item.author || ''), offlineAudioId: String(item.offlineAudioId || ''), fileUrl: '' })) : []
           };
         });
     }
@@ -206,6 +207,21 @@
         return data && Array.isArray(data.tracks) ? data.tracks : [];
       } catch (error) {
         return [];
+      }
+    }
+
+    async loadPlaylistOfflineAudio() {
+      for (const playlist of this.playlists) {
+        for (const item of playlist.youtubeItems || []) {
+          if (!item.offlineAudioId) continue;
+          const record = await SMA.audioStore.get(item.offlineAudioId);
+          if (record && record.blob && record.kind !== 'cover') {
+            item.fileUrl = SMA.audioStore.url(item.offlineAudioId, record.blob);
+            item.fileName = record.name || '';
+          } else {
+            item.offlineAudioId = '';
+          }
+        }
       }
     }
 
@@ -786,7 +802,7 @@
         appendVideos(firstPage.videos);
         let continuation = firstPage.continuation;
         const seenTokens = new Set();
-        for (let page = 0; continuation && page < 2000; page += 1) {
+        while (continuation) {
           if (seenTokens.has(continuation)) throw new Error('O YouTube repetiu o token de continuação.');
           seenTokens.add(continuation);
           response = await requestBrowse(endpoint, { context, continuation });
@@ -795,6 +811,7 @@
           continuation = nextPage.continuation;
           if (!nextPage.videos.length && !continuation) break;
         }
+        if (continuation) throw new Error('A importação não chegou ao fim da playlist; nenhum resultado parcial será salvo.');
         const metadata = findFirst(initialData || response, (node) => node.playlistMetadataRenderer)?.playlistMetadataRenderer;
         const pageTitle = document.createElement('div');
         pageTitle.innerHTML = playlistPage.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || '';
@@ -819,7 +836,12 @@
       const playlist = existing || { id: 'youtube-' + playlistId, name, color: '#fbe6eb', coverMediaId: '', cover: '', trackIds: [], youtubeItems: [], youtubePlaylistId: playlistId };
       playlist.name = name;
       playlist.youtubePlaylistId = playlistId;
-      playlist.youtubeItems = items;
+      const savedOfflineAudio = new Map((playlist.youtubeItems || []).filter((item) => item.offlineAudioId).map((item) => [item.videoId, item.offlineAudioId]));
+      playlist.youtubeItems = items.map((item) => Object.assign({}, item, {
+        offlineAudioId: savedOfflineAudio.get(item.videoId) || '',
+        fileUrl: ''
+      }));
+      await this.loadPlaylistOfflineAudio();
       if (!existing) this.playlists.push(playlist);
       if (!this.persistPlaylists()) {
         if (!existing) this.playlists.pop();
@@ -944,6 +966,58 @@
             window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(item.videoId), '_blank', 'noopener');
           });
           card.appendChild(open);
+          const offlineInput = document.createElement('input');
+          offlineInput.type = 'file';
+          offlineInput.accept = 'audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac';
+          offlineInput.hidden = true;
+          offlineInput.addEventListener('change', async (event) => {
+            const file = event.target.files && event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+            if (!(file.type.startsWith('audio/') || AUDIO_FILES.test(file.name))) {
+              SMA.toast('escolha um arquivo de áudio compatível', 'error');
+              return;
+            }
+            let audioId = '';
+            try {
+              audioId = await SMA.audioStore.put(file);
+              const record = await SMA.audioStore.get(audioId);
+              if (!record || !record.blob) throw new Error('não foi possível verificar o áudio salvo');
+              const previousId = item.offlineAudioId;
+              item.offlineAudioId = audioId;
+              item.fileUrl = SMA.audioStore.url(audioId, record.blob);
+              item.fileName = record.name || file.name;
+              if (!this.persistPlaylists()) throw new Error('não foi possível salvar a playlist');
+              if (previousId && previousId !== audioId) await SMA.audioStore.remove(previousId);
+              this.render();
+              SMA.toast('áudio salvo para ouvir offline ♡');
+            } catch (error) {
+              if (audioId) await SMA.audioStore.remove(audioId).catch(() => {});
+              SMA.toast('não consegui salvar esse áudio. confira o espaço disponível.', 'error');
+            }
+          });
+          card.appendChild(offlineInput);
+          const offline = document.createElement('button');
+          offline.type = 'button';
+          offline.className = 'btn-secondary';
+          offline.textContent = item.fileUrl ? 'Tocar offline' : 'Adicionar áudio offline';
+          offline.addEventListener('click', (event) => {
+            event.stopPropagation();
+            if (item.fileUrl) this.playYoutubeItem(playlist, item);
+            else offlineInput.click();
+          });
+          card.appendChild(offline);
+          if (item.fileUrl) {
+            const replaceOffline = document.createElement('button');
+            replaceOffline.type = 'button';
+            replaceOffline.className = 'btn-secondary';
+            replaceOffline.textContent = 'Trocar arquivo';
+            replaceOffline.addEventListener('click', (event) => {
+              event.stopPropagation();
+              offlineInput.click();
+            });
+            card.appendChild(replaceOffline);
+          }
           this.grid.appendChild(card);
         });
       }
@@ -1136,17 +1210,51 @@
       this.player.setQueue(queue, index < 0 ? 0 : index);
     }
 
+    playYoutubeItem(playlist, item) {
+      const offlineItems = (playlist.youtubeItems || []).filter((entry) => entry.fileUrl);
+      const queue = offlineItems.map((entry) => ({
+        id: 'youtube-offline-' + entry.videoId,
+        title: entry.title,
+        artist: entry.author || 'áudio salvo neste aparelho',
+        category: 'custom',
+        fileUrl: entry.fileUrl,
+        fileName: entry.fileName || '',
+        cover: playlist.cover || this.coverFor(playlist.id),
+        isPlaylist: false
+      }));
+      const index = queue.findIndex((track) => track.id === 'youtube-offline-' + item.videoId);
+      if (index < 0) {
+        SMA.toast('adicione um arquivo de áudio para ouvir esta faixa offline');
+        return;
+      }
+      this.player.setQueue(queue, index);
+    }
+
     playPlaylist(playlistId) {
       const playlist = this.playlists.find((item) => item.id === playlistId);
       if (!playlist) return;
-      const queue = playlist.trackIds
+      const localTracks = playlist.trackIds
         .map((id) => this.tracks.find((track) => track.id === id))
         .filter(Boolean);
+      const offlineItems = (playlist.youtubeItems || []).filter((item) => item.fileUrl);
+      const youtubeTracks = offlineItems.map((item) => ({
+        id: 'youtube-offline-' + item.videoId,
+        title: item.title,
+        artist: item.author || 'áudio salvo neste aparelho',
+        category: 'custom',
+        fileUrl: item.fileUrl,
+        fileName: item.fileName || '',
+        cover: playlist.cover || this.coverFor(playlist.id),
+        isPlaylist: false
+      }));
+      const queue = localTracks.concat(youtubeTracks);
       if (queue.length === 0) {
-        SMA.toast('essa playlist ainda está vazia');
+        SMA.toast(playlist.youtubeItems?.length ? 'adicione arquivos de áudio para ouvir esta playlist offline' : 'essa playlist ainda está vazia');
         return;
       }
       this.player.setQueue(queue, 0);
+      const unavailable = (playlist.youtubeItems || []).length - offlineItems.length;
+      if (unavailable > 0) SMA.toast(queue.length + ' faixas disponíveis offline · ' + unavailable + ' ainda sem arquivo local');
     }
 
     playActivePlaylist() {
@@ -1328,7 +1436,7 @@
         coverMediaId: playlist.coverMediaId || '',
         trackIds: playlist.trackIds,
         youtubePlaylistId: playlist.youtubePlaylistId || '',
-        youtubeItems: (playlist.youtubeItems || []).map((item) => ({ title: item.title, videoId: item.videoId, author: item.author || '' }))
+        youtubeItems: (playlist.youtubeItems || []).map((item) => ({ title: item.title, videoId: item.videoId, author: item.author || '', offlineAudioId: item.offlineAudioId || '' }))
       }));
       return SMA.writeJSON('custom_playlists', saved);
     }
