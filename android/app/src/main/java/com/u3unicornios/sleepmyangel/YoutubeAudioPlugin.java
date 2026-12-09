@@ -9,6 +9,8 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.yausername.youtubedl_android.YoutubeDL;
 import com.yausername.youtubedl_android.YoutubeDLRequest;
+import com.yausername.ffmpeg.FFmpeg;
+import kotlin.Unit;
 
 import java.io.File;
 import java.util.concurrent.ExecutorService;
@@ -18,6 +20,7 @@ import java.util.concurrent.Executors;
 public class YoutubeAudioPlugin extends Plugin {
     private static final String TAG = "YoutubeAudioPlugin";
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private volatile boolean initialized = false;
 
     @PluginMethod
     public void download(PluginCall call) {
@@ -42,20 +45,34 @@ public class YoutubeAudioPlugin extends Plugin {
             }
 
             try {
-                YoutubeDL.getInstance().init(getContext());
+                if (!initialized) {
+                    YoutubeDL.getInstance().init(getContext());
+                    FFmpeg.getInstance().init(getContext());
+                    try {
+                        YoutubeDL.getInstance().updateYoutubeDL(getContext(), YoutubeDL.UpdateChannel.NIGHTLY);
+                    } catch (Exception updateError) {
+                        Log.w(TAG, "yt-dlp nightly update failed; using bundled version", updateError);
+                    }
+                    initialized = true;
+                }
                 String outputTemplate = new File(outputDir, "%(id)s.%(ext)s").getAbsolutePath();
                 YoutubeDLRequest request = new YoutubeDLRequest("https://www.youtube.com/watch?v=" + videoId);
                 request.addOption("--no-playlist");
                 request.addOption("--no-warnings");
                 request.addOption("--no-mtime");
                 request.addOption("--socket-timeout", "30");
+                request.addOption("--force-ipv4");
+                request.addOption("--extractor-args", "youtube:player_client=default,-android_sdkless;formats=missing_pot");
                 request.addOption("--retries", "3");
                 request.addOption("--fragment-retries", "3");
-                request.addOption("-f", "bestaudio[ext=m4a]/bestaudio");
+                request.addOption("-f", "bestaudio[ext=m4a]/bestaudio/18");
+                request.addOption("-x");
+                request.addOption("--audio-format", "m4a");
                 request.addOption("-o", outputTemplate);
 
-                YoutubeDL.getInstance().execute(request, (progress, etaInSeconds) -> {
-                    Log.d(TAG, "Download " + videoId + ": " + progress + "%");
+                YoutubeDL.getInstance().execute(request, "sma-youtube-" + videoId, (progress, etaInSeconds, line) -> {
+                    Log.d(TAG, "Download " + videoId + ": " + progress + "% " + line);
+                    return Unit.INSTANCE;
                 });
 
                 File[] downloaded = outputDir.listFiles((dir, name) ->
