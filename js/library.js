@@ -1200,7 +1200,7 @@
         }
         const youtube = await this.youtubeClientPromise;
         button.textContent = 'Obtendo informações…';
-        const info = await youtube.getInfo(item.videoId, 'ANDROID');
+        const info = await youtube.getBasicInfo(item.videoId);
         const format = info.chooseFormat({ type: 'audio', quality: 'best' });
         if (!format || !format.mime_type) throw new Error('o YouTube não disponibilizou um formato de áudio compatível');
         button.textContent = 'Baixando áudio…';
