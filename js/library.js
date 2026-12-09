@@ -664,9 +664,11 @@
           let instanceReachedEnd = false;
           let consecutiveNoProgress = 0;
 
-          // A playlist pode ter 2, 40 ou 1.000+ vídeos. O total informado
-          // pelo servidor define a meta; nunca usamos um número fixo de itens.
-          for (let page = 1; page <= 200; page += 1) {
+          // O videoCount de algumas instâncias pode refletir apenas os itens
+          // carregados. A conclusão real exige uma página vazia, não esse número.
+          // Algumas versões também entregam páginas sobrepostas; toleramos
+          // páginas repetidas antes de abandonar uma instância.
+          for (let page = 1; page <= 1000; page += 1) {
             try {
               const candidate = await requestJson(instance + '/api/v1/playlists/' + encodeURIComponent(playlistId) + '?page=' + page);
               if (!candidate || !Array.isArray(candidate.videos)) break;
@@ -697,34 +699,26 @@
                 if (!collectedVideos.has(videoId)) collectedVideos.set(videoId, video);
               });
 
-              // Se a página não acrescentou nenhum ID, o servidor provavelmente
-              // ignorou o parâmetro page ou repetiu a última página.
               if (addedThisPage === 0) {
                 consecutiveNoProgress += 1;
-                if (consecutiveNoProgress >= 1) break;
+                if (consecutiveNoProgress >= 5) break;
               } else {
                 consecutiveNoProgress = 0;
-              }
-
-              if (reportedCount > 0 && instanceIds.size >= reportedCount) {
-                instanceReachedEnd = true;
-                break;
               }
             } catch (error) {
               break;
             }
           }
 
-          if (instanceReachedEnd) reachedEndOfPlaylist = true;
-
-          // Já temos a quantidade total anunciada pela fonte: não precisamos
-          // consultar servidores adicionais nem impor um limite fixo de vídeos.
-          if (expectedVideoCount > 0 && collectedVideos.size >= expectedVideoCount) break;
+          if (instanceReachedEnd) {
+            reachedEndOfPlaylist = true;
+            // Uma instância que chegou a uma página vazia completou a leitura.
+            if (instanceIds.size > 0) break;
+          }
         }
-
-        const hasCompleteCount = expectedVideoCount > 0 && collectedVideos.size >= expectedVideoCount;
-        const hasCompletePagination = expectedVideoCount === 0 && reachedEndOfPlaylist && collectedVideos.size > 0;
-        if (hasCompleteCount || hasCompletePagination) {
+        // Nunca marcar como concluída apenas porque videoCount disse "6".
+        // Só salvamos quando uma instância confirma o fim com uma página vazia.
+        if (reachedEndOfPlaylist && collectedVideos.size > 0) {
           data = Object.assign({}, playlistInfo || {}, { videos: Array.from(collectedVideos.values()) });
         }
       } catch (error) {
