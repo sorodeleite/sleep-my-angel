@@ -1182,104 +1182,31 @@
       const previousFileUrl = item.fileUrl || '';
       const previousFileName = item.fileName || '';
       try {
-        if (!this.youtubeModulePromise) {
-          this.youtubeModulePromise = import('../assets/vendor/youtubei-browser.js').then((module) => {
-            if (!module.Innertube || !module.Platform) throw new Error('a biblioteca de conexão com o YouTube não carregou corretamente');
-            module.Platform.shim.eval = async (script) => new Function(script.output)();
-            return module;
-          });
+        const plugins = window.Capacitor && window.Capacitor.Plugins;
+        const nativeDownloader = plugins && plugins.YoutubeAudio;
+        if (!nativeDownloader || typeof nativeDownloader.download !== 'function') {
+          throw new Error('o mecanismo nativo de download não está disponível nesta build');
         }
-        const youtubeModule = await this.youtubeModulePromise;
-        const clientTypes = ['ANDROID_VR', 'IOS', 'ANDROID'];
-        let format = null;
-        let chunks = [];
-        let totalBytes = 0;
-        const downloadErrors = [];
-        for (const clientType of clientTypes) {
-          let youtube = null;
-          try {
-            button.textContent = 'Conectando (' + clientType + ')…';
-            youtube = await youtubeModule.Innertube.create({
-              lang: 'pt-BR',
-              location: 'BR',
-              client_type: clientType,
-              retrieve_player: true
-            });
-            const info = await youtube.getBasicInfo(item.videoId);
-            const streamingData = info.streaming_data || {};
-            const rawFormats = [
-              ...(Array.isArray(streamingData.adaptive_formats) ? streamingData.adaptive_formats : []),
-              ...(Array.isArray(streamingData.formats) ? streamingData.formats : [])
-            ];
-            const audioFormats = rawFormats.filter((entry) =>
-              entry && entry.mime_type && String(entry.mime_type).toLowerCase().startsWith('audio/')
-            );
-            const preferred = info.chooseFormat({ type: 'audio', quality: 'best' });
-            if (preferred && !audioFormats.some((entry) => String(entry.itag) === String(preferred.itag))) {
-              audioFormats.push(preferred);
-            }
-            audioFormats.sort((left, right) => Number(right.bitrate || 0) - Number(left.bitrate || 0));
-            if (!audioFormats.length) {
-              throw new Error('nenhum formato de áudio foi retornado por esse perfil');
-            }
-            let profileSucceeded = false;
-            for (const candidate of audioFormats) {
-              try {
-                let resolvedUrl = candidate.url || '';
-                if (!resolvedUrl && typeof candidate.decipher === 'function') {
-                  const player = youtube.session && youtube.session.player;
-                  if (player) resolvedUrl = await candidate.decipher(player);
-                }
-                if (!resolvedUrl && !candidate.signature_cipher && !candidate.cipher) {
-                  downloadErrors.push(clientType + '/' + candidate.itag + ': formato sem URL (possível SABR)');
-                  continue;
-                }
-                button.textContent = 'Baixando áudio (' + clientType + ', ' + candidate.itag + ')…';
-                const stream = await info.download({ type: 'audio', itag: candidate.itag });
-                if (!stream || typeof stream.getReader !== 'function') {
-                  throw new Error('o YouTube não entregou um fluxo de áudio válido');
-                }
-                const reader = stream.getReader();
-                const candidateChunks = [];
-                let candidateBytes = 0;
-                while (true) {
-                  const result = await reader.read();
-                  if (result.done) break;
-                  if (result.value && result.value.byteLength) {
-                    candidateChunks.push(result.value);
-                    candidateBytes += result.value.byteLength;
-                    button.textContent = 'Baixando… ' + (candidateBytes / 1048576).toFixed(1) + ' MB';
-                  }
-                }
-                if (!candidateBytes) throw new Error('o arquivo recebido está vazio');
-                format = candidate;
-                chunks = candidateChunks;
-                totalBytes = candidateBytes;
-                this.youtubeClientPromise = Promise.resolve(youtube);
-                profileSucceeded = true;
-                break;
-              } catch (candidateError) {
-                downloadErrors.push(clientType + '/' + candidate.itag + ': ' + (candidateError && candidateError.message ? candidateError.message : 'falha no formato'));
-                console.warn('[YouTube audio download] formato ' + clientType + '/' + candidate.itag + ' falhou:', candidateError);
-              }
-            }
-            if (profileSucceeded) break;
-            throw new Error('nenhum dos ' + audioFormats.length + ' formatos de áudio deste perfil pôde ser baixado');
-          } catch (error) {
-            downloadErrors.push(clientType + ': ' + (error && error.message ? error.message : 'falha de conexão'));
-            console.warn('[YouTube audio download] perfil ' + clientType + ' falhou:', error);
-            if (clientType !== clientTypes[clientTypes.length - 1]) button.textContent = 'Tentando outro perfil…';
-          }
+        button.textContent = 'Extraindo áudio no aparelho…';
+        const nativeResult = await nativeDownloader.download({ videoId: item.videoId });
+        if (!nativeResult || !nativeResult.path) {
+          throw new Error('o mecanismo nativo não retornou o arquivo baixado');
         }
-        if (!format || !totalBytes) {
-          throw new Error(downloadErrors.slice(-8).join(' | ') || 'nenhum perfil do YouTube forneceu um áudio baixável');
+        if (!window.Capacitor || typeof window.Capacitor.convertFileSrc !== 'function') {
+          throw new Error('não consegui abrir o arquivo salvo no armazenamento do aparelho');
         }
-        if (!totalBytes) throw new Error('o arquivo recebido está vazio');
-        const mimeType = String(format.mime_type).split(';')[0] || 'audio/mp4';
-        const extension = mimeType.includes('webm') ? '.webm' : mimeType.includes('ogg') ? '.ogg' : mimeType.includes('mpeg') ? '.mp3' : '.m4a';
+        button.textContent = 'Salvando na biblioteca…';
+        const localUrl = window.Capacitor.convertFileSrc(nativeResult.path);
+        const response = await fetch(localUrl);
+        if (!response.ok) throw new Error('não consegui ler o áudio salvo no aparelho (' + response.status + ')');
+        const blob = await response.blob();
+        if (!blob || !blob.size) throw new Error('o arquivo de áudio baixado está vazio');
+        const mimeType = blob.type || nativeResult.mimeType || 'audio/mp4';
+        const extension = /\\.([a-z0-9]+)$/i.exec(nativeResult.name || '')?.[1] || (mimeType.includes('webm') ? 'webm' : 'm4a');
         const safeTitle = String(item.title || 'audio').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 90) || 'audio';
-        const file = new File([new Blob(chunks, { type: mimeType })], safeTitle + extension, { type: mimeType });
-        audioId = await SMA.audioStore.put(file);
+        const file = new File([blob], safeTitle + '.' + extension, { type: mimeType });
+        const totalBytes = blob.size;
+                audioId = await SMA.audioStore.put(file);
         const record = await SMA.audioStore.get(audioId);
         if (!record || !record.blob || record.size !== totalBytes) throw new Error('não foi possível confirmar o áudio salvo no aparelho');
         item.offlineAudioId = audioId;
