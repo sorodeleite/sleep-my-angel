@@ -1272,7 +1272,7 @@
           }
         }
         if (!format || !totalBytes) {
-          throw lastDownloadError || new Error('nenhum perfil do YouTube forneceu um áudio baixável');
+          throw new Error(downloadErrors.slice(-8).join(' | ') || 'nenhum perfil do YouTube forneceu um áudio baixável');
         }
         if (!totalBytes) throw new Error('o arquivo recebido está vazio');
         const mimeType = String(format.mime_type).split(';')[0] || 'audio/mp4';
