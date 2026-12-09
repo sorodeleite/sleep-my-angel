@@ -14,6 +14,19 @@ on:
       - 'package-lock.json'
       - 'capacitor.config.json'
       - '.github/workflows/build-youtube-test.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'js/**'
+      - 'assets/**'
+      - 'media/**'
+      - 'scripts/**'
+      - 'android/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/build-youtube-test.yml'
 
 permissions:
   contents: read
