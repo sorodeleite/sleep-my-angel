@@ -1,5 +1,5 @@
 name: Test APK - YouTube playlist import
-# Rebuild after importer menu and RSS fallback changes
+# Build isolated APK for direct YouTube InnerTube playlist continuation
 
 on:
   push:
