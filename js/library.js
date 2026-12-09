@@ -685,7 +685,9 @@
             // A complete response normally reaches an empty page. Keep trying
             // other instances too, so a server with a truncated response cannot
             // silently limit the import to its first batch.
-            if (collectedVideos.size >= Number(instanceInfo && (instanceInfo.videoCount || instanceInfo.video_count) || 0)) break;
+            // Do not trust an instance's videoCount as the playlist's total: some
+            // instances expose only a partial playlist and report that partial count.
+            // Continue checking the remaining instances and merge their video IDs.
           }
         }
         if (collectedVideos.size) {
@@ -730,7 +732,7 @@
         SMA.toast('não consegui acessar os servidores do YouTube agora. tente novamente mais tarde; a playlist não foi alterada.', 'error');
         return;
       }
-      const items = data.videos.map((video) => ({ title: String(video.title || 'vídeo sem título'), videoId: String(video.videoId || ''), author: String(video.author || data.author || '') })).filter((video) => video.videoId);
+      const items = data.videos.map((video) => ({ title: String(video.title || 'vídeo sem título'), videoId: String(video.videoId || video.video_id || video.id || ''), author: String(video.author || data.author || '') })).filter((video) => video.videoId);
       if (!items.length) { SMA.toast('essa playlist não retornou vídeos para importar', 'error'); return; }
       const name = String(data.title || 'Playlist do YouTube').slice(0, 60);
       const existing = this.playlists.find((item) => item.youtubePlaylistId === playlistId);
