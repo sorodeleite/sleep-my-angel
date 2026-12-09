@@ -617,147 +617,199 @@
     async fetchYouTubePlaylist(playlistId) {
       if (this.youtubeImportBusy) return;
       this.youtubeImportBusy = true;
-      SMA.toast('buscando a playlist…');
+      SMA.toast('conectando diretamente ao YouTube…');
       let data = null;
       const nativeHttp = window.Capacitor?.Plugins?.CapacitorHttp || window.CapacitorHttp;
-      try {
-        const requestJson = async (url) => {
-          if (nativeHttp && typeof nativeHttp.get === 'function') {
-            const response = await nativeHttp.get({ url, headers: { Accept: 'application/json' }, connectTimeout: 12000, readTimeout: 12000 });
-            if (response.status < 200 || response.status >= 300) throw new Error('HTTP ' + response.status);
-            return typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
+
+      const requestText = async (url) => {
+        if (nativeHttp && typeof nativeHttp.get === 'function') {
+          const response = await nativeHttp.get({ url, headers: { Accept: 'text/html,application/json' }, responseType: 'text', connectTimeout: 20000, readTimeout: 20000 });
+          if (response.status < 200 || response.status >= 300) throw new Error('HTTP ' + response.status);
+          return typeof response.data === 'string' ? response.data : String(response.data || '');
+        }
+        const response = await fetch(url, { headers: { Accept: 'text/html,application/json' }, cache: 'no-store' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return response.text();
+      };
+
+      const requestBrowse = async (url, payload) => {
+        if (nativeHttp && typeof nativeHttp.post === 'function') {
+          const response = await nativeHttp.post({
+            url,
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-YouTube-Client-Name': '1', 'X-YouTube-Client-Version': payload.context.client.clientVersion },
+            data: payload,
+            connectTimeout: 20000,
+            readTimeout: 20000
+          });
+          if (response.status < 200 || response.status >= 300) throw new Error('YouTube HTTP ' + response.status);
+          return typeof response.data === 'string' ? JSON.parse(response.data) : response.data;
+        }
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-YouTube-Client-Name': '1', 'X-YouTube-Client-Version': payload.context.client.clientVersion },
+          body: JSON.stringify(payload),
+          cache: 'no-store'
+        });
+        if (!response.ok) throw new Error('YouTube HTTP ' + response.status);
+        return response.json();
+      };
+
+      const parseAssignedJson = (source, marker) => {
+        const markerIndex = source.indexOf(marker);
+        if (markerIndex < 0) return null;
+        const begin = source.indexOf('{', markerIndex + marker.length);
+        if (begin < 0) return null;
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+        for (let i = begin; i < source.length; i += 1) {
+          const ch = source[i];
+          if (inString) {
+            if (escaped) escaped = false;
+            else if (ch === '\\') escaped = true;
+            else if (ch === '"') inString = false;
+            continue;
           }
-          const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
-          if (!response.ok) throw new Error('HTTP ' + response.status);
-          return response.json();
-        };
-
-        const instances = [
-          'https://invidious.nerdvpn.de',
-          'https://yt.chocolatemoo53.com',
-          'https://invidious.tiekoetter.com',
-          'https://inv.nadeko.net',
-          'https://invidious.privacyredirect.com',
-          'https://invidious.fdn.fr'
-        ];
-
-        try {
-          const directory = await requestJson('https://api.invidious.io/instances.json?pretty=1&sort_by=health');
-          if (Array.isArray(directory)) {
-            const dynamicInstances = directory
-              .filter((entry) => Array.isArray(entry) && entry[1] && entry[1].type === 'https')
-              .map((entry) => 'https://' + String(entry[0]).replace(/^https?:[/][/]/, '').replace(/[/]$/, ''))
-              .filter((url) => !url.includes(' '));
-            instances.unshift(...dynamicInstances.slice(0, 12));
-          }
-        } catch (error) {}
-
-        const uniqueInstances = [...new Set(instances)];
-        const collectedVideos = new Map();
-        let playlistInfo = null;
-        let expectedVideoCount = 0;
-        let reachedEndOfPlaylist = false;
-
-        for (const instance of uniqueInstances) {
-          let instanceInfo = null;
-          let instanceIds = new Set();
-          let instanceReachedEnd = false;
-          let consecutiveNoProgress = 0;
-
-          // O videoCount de algumas instâncias pode refletir apenas os itens
-          // carregados. A conclusão real exige uma página vazia, não esse número.
-          // Algumas versões também entregam páginas sobrepostas; toleramos
-          // páginas repetidas antes de abandonar uma instância.
-          for (let page = 1; page <= 1000; page += 1) {
-            try {
-              const candidate = await requestJson(instance + '/api/v1/playlists/' + encodeURIComponent(playlistId) + '?page=' + page);
-              if (!candidate || !Array.isArray(candidate.videos)) break;
-
-              if (!instanceInfo) {
-                instanceInfo = candidate;
-                if (!playlistInfo) playlistInfo = candidate;
-              }
-
-              const reportedCount = Number(candidate.videoCount || candidate.video_count || candidate.playlistVideoCount || 0);
-              if (Number.isFinite(reportedCount) && reportedCount > expectedVideoCount) {
-                expectedVideoCount = reportedCount;
-              }
-
-              if (candidate.videos.length === 0) {
-                instanceReachedEnd = true;
-                break;
-              }
-
-              let addedThisPage = 0;
-              candidate.videos.forEach((video) => {
-                const videoId = String(video.videoId || video.video_id || video.id || '');
-                if (!videoId) return;
-                if (!instanceIds.has(videoId)) {
-                  instanceIds.add(videoId);
-                  addedThisPage += 1;
-                }
-                if (!collectedVideos.has(videoId)) collectedVideos.set(videoId, video);
-              });
-
-              if (addedThisPage === 0) {
-                consecutiveNoProgress += 1;
-                if (consecutiveNoProgress >= 5) break;
-              } else {
-                consecutiveNoProgress = 0;
-              }
-            } catch (error) {
-              break;
+          if (ch === '"') inString = true;
+          else if (ch === '{') depth += 1;
+          else if (ch === '}') {
+            depth -= 1;
+            if (depth === 0) {
+              try { return JSON.parse(source.slice(begin, i + 1)); } catch (error) { return null; }
             }
           }
+        }
+        return null;
+      };
 
-          if (instanceReachedEnd) {
-            reachedEndOfPlaylist = true;
-            // Uma instância que chegou a uma página vazia completou a leitura.
-            if (instanceIds.size > 0) break;
+      const textValue = (value) => {
+        if (!value) return '';
+        if (typeof value === 'string') return value;
+        if (value.content) return String(value.content);
+        if (value.simpleText) return String(value.simpleText);
+        if (Array.isArray(value.runs)) return value.runs.map((run) => run.text || '').join('');
+        return '';
+      };
+
+      const findFirst = (root, predicate) => {
+        const stack = [root];
+        const seen = new Set();
+        while (stack.length) {
+          const current = stack.pop();
+          if (!current || typeof current !== 'object' || seen.has(current)) continue;
+          seen.add(current);
+          if (predicate(current)) return current;
+          if (Array.isArray(current)) {
+            for (let i = current.length - 1; i >= 0; i -= 1) stack.push(current[i]);
+          } else {
+            Object.keys(current).forEach((key) => stack.push(current[key]));
           }
         }
-        // Nunca marcar como concluída apenas porque videoCount disse "6".
-        // Só salvamos quando uma instância confirma o fim com uma página vazia.
-        if (reachedEndOfPlaylist && collectedVideos.size > 0) {
-          data = Object.assign({}, playlistInfo || {}, { videos: Array.from(collectedVideos.values()) });
+        return null;
+      };
+
+      const videoFromRenderer = (item) => {
+        const legacy = item && item.playlistVideoRenderer;
+        if (legacy) {
+          return {
+            videoId: String(legacy.videoId || ''),
+            title: textValue(legacy.title) || 'vídeo sem título',
+            author: textValue(legacy.shortBylineText) || ''
+          };
         }
+        const lockup = item && item.lockupViewModel;
+        if (lockup && lockup.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO' && lockup.contentId) {
+          const metadata = lockup.metadata?.lockupMetadataViewModel || {};
+          const rows = metadata.metadata?.contentMetadataViewModel?.metadataRows || [];
+          const author = rows[0]?.metadataParts?.[0]?.text;
+          return {
+            videoId: String(lockup.contentId),
+            title: textValue(metadata.title) || 'vídeo sem título',
+            author: textValue(author)
+          };
+        }
+        return null;
+      };
+
+      const continuationFrom = (items) => {
+        if (!Array.isArray(items)) return '';
+        for (let i = items.length - 1; i >= 0; i -= 1) {
+          const item = items[i] || {};
+          const oldToken = item.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token;
+          const newToken = item.continuationItemViewModel?.continuationCommand?.innertubeCommand?.continuationCommand?.token
+            || item.continuationItemViewModel?.continuationCommand?.token;
+          if (oldToken || newToken) return String(oldToken || newToken);
+        }
+        return '';
+      };
+
+      const extractInitialPage = (response) => {
+        const section = findFirst(response, (node) => node.itemSectionRenderer && Array.isArray(node.itemSectionRenderer.contents));
+        if (!section) return { videos: [], continuation: '' };
+        const sectionItems = section.itemSectionRenderer.contents;
+        const list = sectionItems.find((item) => item && item.playlistVideoListRenderer)?.playlistVideoListRenderer?.contents || sectionItems;
+        return {
+          videos: list.map(videoFromRenderer).filter(Boolean),
+          continuation: continuationFrom(list) || continuationFrom(sectionItems)
+        };
+      };
+
+      const extractContinuationPage = (response) => {
+        const action = findFirst(response, (node) => node.appendContinuationItemsAction && Array.isArray(node.appendContinuationItemsAction.continuationItems));
+        let items = action?.appendContinuationItemsAction?.continuationItems || [];
+        if (!items.length) {
+          const continuation = findFirst(response, (node) => node.playlistVideoListContinuation && Array.isArray(node.playlistVideoListContinuation.contents));
+          items = continuation?.playlistVideoListContinuation?.contents || [];
+        }
+        return { videos: items.map(videoFromRenderer).filter(Boolean), continuation: continuationFrom(items) };
+      };
+
+      try {
+        const playlistPage = await requestText('https://www.youtube.com/playlist?list=' + encodeURIComponent(playlistId));
+        const apiKey = playlistPage.match(/"INNERTUBE_API_KEY"\s*:\s*"([^"]+)"/)?.[1];
+        const clientVersion = playlistPage.match(/"INNERTUBE_CONTEXT_CLIENT_VERSION"\s*:\s*"([^"]+)"/)?.[1] || '2.20261208.01.00';
+        if (!apiKey) throw new Error('Não foi possível obter a chave pública da página do YouTube.');
+        const initialData = parseAssignedJson(playlistPage, 'ytInitialData');
+        const endpoint = 'https://www.youtube.com/youtubei/v1/browse?key=' + encodeURIComponent(apiKey) + '&prettyPrint=false';
+        const context = { client: { clientName: 'WEB', clientVersion, hl: 'pt-BR', gl: 'BR' } };
+        let response = await requestBrowse(endpoint, { context, browseId: 'VL' + playlistId });
+        const firstPage = extractInitialPage(response);
+        const allVideos = [];
+        const seenIds = new Set();
+        const appendVideos = (videos) => {
+          videos.forEach((video) => {
+            if (!video.videoId || seenIds.has(video.videoId)) return;
+            seenIds.add(video.videoId);
+            allVideos.push(video);
+          });
+        };
+        appendVideos(firstPage.videos);
+        let continuation = firstPage.continuation;
+        const seenTokens = new Set();
+        for (let page = 0; continuation && page < 2000; page += 1) {
+          if (seenTokens.has(continuation)) throw new Error('O YouTube repetiu o token de continuação.');
+          seenTokens.add(continuation);
+          response = await requestBrowse(endpoint, { context, continuation });
+          const nextPage = extractContinuationPage(response);
+          appendVideos(nextPage.videos);
+          continuation = nextPage.continuation;
+          if (!nextPage.videos.length && !continuation) break;
+        }
+        const metadata = findFirst(initialData || response, (node) => node.playlistMetadataRenderer)?.playlistMetadataRenderer;
+        const pageTitle = document.createElement('div');
+        pageTitle.innerHTML = playlistPage.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || '';
+        const title = textValue(metadata?.title) || pageTitle.textContent.replace(/\s*-\s*YouTube\s*$/i, '').trim() || 'Playlist do YouTube';
+        if (!allVideos.length) throw new Error('O YouTube não retornou vídeos na estrutura esperada.');
+        data = { title, author: '', videos: allVideos };
       } catch (error) {
+        console.warn('[YouTube playlist import]', error);
         data = null;
       } finally {
         this.youtubeImportBusy = false;
       }
 
       if (!data) {
-        try {
-          const feedUrl = 'https://www.youtube.com/feeds/videos.xml?playlist_id=' + encodeURIComponent(playlistId);
-          let feedText = '';
-          if (nativeHttp && typeof nativeHttp.get === 'function') {
-            const response = await nativeHttp.get({ url: feedUrl, headers: { Accept: 'application/atom+xml, application/xml, text/xml' }, responseType: 'text', connectTimeout: 15000, readTimeout: 15000 });
-            if (response.status >= 200 && response.status < 300) feedText = typeof response.data === 'string' ? response.data : String(response.data || '');
-          } else {
-            const response = await fetch(feedUrl, { headers: { Accept: 'application/atom+xml, application/xml, text/xml' }, cache: 'no-store' });
-            if (response.ok) feedText = await response.text();
-          }
-          if (feedText) {
-            const xml = new DOMParser().parseFromString(feedText, 'application/xml');
-            if (!xml.querySelector('parsererror')) {
-              const entries = Array.from(xml.getElementsByTagName('entry'));
-              const videos = entries.map((entry) => {
-                const nodes = Array.from(entry.getElementsByTagName('*'));
-                const idNode = nodes.find((node) => node.localName === 'videoId');
-                const titleNode = nodes.find((node) => node.localName === 'title');
-                const authorNode = nodes.find((node) => node.localName === 'name');
-                return { videoId: idNode ? idNode.textContent.trim() : '', title: titleNode ? titleNode.textContent.trim() : 'vídeo sem título', author: authorNode ? authorNode.textContent.trim() : '' };
-              }).filter((video) => video.videoId);
-              const feedTitle = xml.getElementsByTagName('title')[0];
-              if (videos.length) data = { title: feedTitle ? feedTitle.textContent.trim() : 'Playlist do YouTube', author: '', videos: videos };
-            }
-          }
-        } catch (error) {}
-      }
-
-      if (!data) {
-        SMA.toast('não consegui acessar os servidores do YouTube agora. tente novamente mais tarde; a playlist não foi alterada.', 'error');
+        SMA.toast('não consegui ler a playlist diretamente do YouTube. tente novamente mais tarde; nada foi alterado.', 'error');
         return;
       }
       const items = data.videos.map((video) => ({ title: String(video.title || 'vídeo sem título'), videoId: String(video.videoId || video.video_id || video.id || ''), author: String(video.author || data.author || '') })).filter((video) => video.videoId);
