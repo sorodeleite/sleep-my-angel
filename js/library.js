@@ -1244,6 +1244,7 @@
           } catch (error) {
             lastDownloadError = error;
             console.warn('[YouTube audio download] perfil ' + clientType + ' falhou:', error);
+            if (clientType !== clientTypes[clientTypes.length - 1]) button.textContent = 'Tentando outro perfil…';
           }
         }
         if (!format || !totalBytes) {
