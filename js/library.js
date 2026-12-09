@@ -966,63 +966,16 @@
             window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(item.videoId), '_blank', 'noopener');
           });
           card.appendChild(open);
-          const offlineInput = document.createElement('input');
-          offlineInput.type = 'file';
-          offlineInput.accept = 'audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac';
-          offlineInput.hidden = true;
-          offlineInput.addEventListener('change', async (event) => {
-            const file = event.target.files && event.target.files[0];
-            event.target.value = '';
-            if (!file) return;
-            if (!(file.type.startsWith('audio/') || AUDIO_FILES.test(file.name))) {
-              SMA.toast('escolha um arquivo de áudio compatível', 'error');
-              return;
-            }
-            let audioId = '';
-            const previousId = item.offlineAudioId;
-            const previousFileUrl = item.fileUrl;
-            const previousFileName = item.fileName;
-            try {
-              audioId = await SMA.audioStore.put(file);
-              const record = await SMA.audioStore.get(audioId);
-              if (!record || !record.blob) throw new Error('não foi possível verificar o áudio salvo');
-              item.offlineAudioId = audioId;
-              item.fileUrl = SMA.audioStore.url(audioId, record.blob);
-              item.fileName = record.name || file.name;
-              if (!this.persistPlaylists()) throw new Error('não foi possível salvar a playlist');
-              if (previousId && previousId !== audioId) await SMA.audioStore.remove(previousId);
-              this.render();
-              SMA.toast('áudio salvo para ouvir offline ♡');
-            } catch (error) {
-              item.offlineAudioId = previousId || '';
-              item.fileUrl = previousFileUrl || '';
-              item.fileName = previousFileName || '';
-              if (audioId) await SMA.audioStore.remove(audioId).catch(() => {});
-              SMA.toast('não consegui salvar esse áudio. confira o espaço disponível.', 'error');
-            }
-          });
-          card.appendChild(offlineInput);
           const offline = document.createElement('button');
           offline.type = 'button';
           offline.className = 'btn-secondary';
-          offline.textContent = item.fileUrl ? 'Tocar offline' : 'Adicionar áudio offline';
+          offline.textContent = item.fileUrl ? 'Ouvir offline' : 'Baixar áudio';
           offline.addEventListener('click', (event) => {
             event.stopPropagation();
             if (item.fileUrl) this.playYoutubeItem(playlist, item);
-            else offlineInput.click();
+            else this.downloadYoutubeAudio(playlist, item, offline);
           });
           card.appendChild(offline);
-          if (item.fileUrl) {
-            const replaceOffline = document.createElement('button');
-            replaceOffline.type = 'button';
-            replaceOffline.className = 'btn-secondary';
-            replaceOffline.textContent = 'Trocar arquivo';
-            replaceOffline.addEventListener('click', (event) => {
-              event.stopPropagation();
-              offlineInput.click();
-            });
-            card.appendChild(replaceOffline);
-          }
           this.grid.appendChild(card);
         });
       }
@@ -1213,6 +1166,85 @@
       const queue = this.playableQueue(track);
       const index = queue.findIndex((item) => item.id === track.id);
       this.player.setQueue(queue, index < 0 ? 0 : index);
+    }
+
+    async downloadYoutubeAudio(playlist, item, button) {
+      if (item.downloading) return;
+      if (SMA.platform() !== 'android') {
+        SMA.toast('o download direto do YouTube está disponível nesta versão de teste para Android', 'error');
+        return;
+      }
+      item.downloading = true;
+      button.disabled = true;
+      button.textContent = 'Preparando…';
+      let audioId = '';
+      const previousId = item.offlineAudioId || '';
+      const previousFileUrl = item.fileUrl || '';
+      const previousFileName = item.fileName || '';
+      try {
+        if (!this.youtubeModulePromise) {
+          this.youtubeModulePromise = import('https://cdn.jsdelivr.net/npm/youtubei.js@18.3.0/bundle/browser.js').then((module) => {
+            if (!module.Innertube || !module.Platform) throw new Error('a biblioteca de conexão com o YouTube não carregou corretamente');
+            module.Platform.shim.eval = async (script) => new Function(script.output)();
+            return module;
+          });
+        }
+        const youtubeModule = await this.youtubeModulePromise;
+        if (!this.youtubeClientPromise) {
+          this.youtubeClientPromise = youtubeModule.Innertube.create({
+            lang: 'pt-BR',
+            location: 'BR',
+            client_type: 'ANDROID',
+            retrieve_player: true
+          });
+        }
+        const youtube = await this.youtubeClientPromise;
+        button.textContent = 'Obtendo informações…';
+        const info = await youtube.getInfo(item.videoId, 'ANDROID');
+        const format = info.chooseFormat({ type: 'audio', quality: 'best' });
+        if (!format || !format.mime_type) throw new Error('o YouTube não disponibilizou um formato de áudio compatível');
+        button.textContent = 'Baixando áudio…';
+        const stream = await info.download({ type: 'audio', quality: 'best', format: 'any' });
+        if (!stream || typeof stream.getReader !== 'function') throw new Error('o YouTube não entregou um fluxo de áudio válido');
+        const reader = stream.getReader();
+        const chunks = [];
+        let totalBytes = 0;
+        while (true) {
+          const result = await reader.read();
+          if (result.done) break;
+          if (result.value && result.value.byteLength) {
+            chunks.push(result.value);
+            totalBytes += result.value.byteLength;
+            button.textContent = 'Baixando… ' + (totalBytes / 1048576).toFixed(1) + ' MB';
+          }
+        }
+        if (!totalBytes) throw new Error('o arquivo recebido está vazio');
+        const mimeType = String(format.mime_type).split(';')[0] || 'audio/mp4';
+        const extension = mimeType.includes('webm') ? '.webm' : mimeType.includes('ogg') ? '.ogg' : mimeType.includes('mpeg') ? '.mp3' : '.m4a';
+        const safeTitle = String(item.title || 'audio').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 90) || 'audio';
+        const file = new File([new Blob(chunks, { type: mimeType })], safeTitle + extension, { type: mimeType });
+        audioId = await SMA.audioStore.put(file);
+        const record = await SMA.audioStore.get(audioId);
+        if (!record || !record.blob || record.size !== totalBytes) throw new Error('não foi possível confirmar o áudio salvo no aparelho');
+        item.offlineAudioId = audioId;
+        item.fileUrl = SMA.audioStore.url(audioId, record.blob);
+        item.fileName = record.name || file.name;
+        if (!this.persistPlaylists()) throw new Error('não consegui salvar a playlist no aparelho');
+        if (previousId && previousId !== audioId) await SMA.audioStore.remove(previousId);
+        item.downloading = false;
+        this.render();
+        SMA.toast('áudio baixado e salvo para ouvir offline ♡');
+      } catch (error) {
+        item.offlineAudioId = previousId;
+        item.fileUrl = previousFileUrl;
+        item.fileName = previousFileName;
+        if (audioId) await SMA.audioStore.remove(audioId).catch(() => {});
+        item.downloading = false;
+        button.disabled = false;
+        button.textContent = previousFileUrl ? 'Ouvir offline' : 'Tentar baixar novamente';
+        console.warn('[YouTube audio download]', error);
+        SMA.toast('não consegui baixar este áudio: ' + (error && error.message ? error.message : 'falha de conexão'), 'error');
+      }
     }
 
     playYoutubeItem(playlist, item) {
