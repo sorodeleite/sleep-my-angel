@@ -9,6 +9,8 @@
     'assets/readme-photos/tumblr_db6ab36987b578f88c6ed96f4578a05c_fcb8ffe3_400.png'
   ];
 
+  const CARD_THUMB_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="8.5" cy="10" r="1.5"></circle><path d="m21 15-5-5L5 19"></path></svg>';
+
   const DEMO_TRACKS = [
     {
       id: 'meditacao-demo-apenas-seja',
@@ -157,7 +159,7 @@
             cover: '',
             trackIds: Array.isArray(playlist.trackIds) ? playlist.trackIds.map(String) : [],
             youtubePlaylistId: String(playlist.youtubePlaylistId || ''),
-            youtubeItems: Array.isArray(playlist.youtubeItems) ? playlist.youtubeItems.filter((item) => item && item.videoId).map((item) => ({ title: String(item.title || 'vídeo'), videoId: String(item.videoId), author: String(item.author || ''), offlineAudioId: String(item.offlineAudioId || ''), fileName: String(item.fileName || ''), fileUrl: '' })) : []
+            youtubeItems: Array.isArray(playlist.youtubeItems) ? playlist.youtubeItems.filter((item) => item && item.videoId).map((item) => ({ title: String(item.title || 'vídeo'), videoId: String(item.videoId), author: String(item.author || ''), offlineAudioId: String(item.offlineAudioId || ''), fileName: String(item.fileName || ''), coverMediaId: String(item.coverMediaId || ''), fileUrl: '', coverUrl: '' })) : []
           };
         });
     }
@@ -220,6 +222,14 @@
             item.fileName = record.name || '';
           } else {
             item.offlineAudioId = '';
+          }
+          if (item.coverMediaId) {
+            const coverRecord = await SMA.audioStore.get(item.coverMediaId);
+            if (coverRecord && coverRecord.blob && coverRecord.kind === 'cover') {
+              item.coverUrl = SMA.audioStore.url(item.coverMediaId, coverRecord.blob);
+            } else {
+              item.coverMediaId = '';
+            }
           }
         }
       }
@@ -947,8 +957,33 @@
           const cover = document.createElement('div');
           cover.className = 'card-cover playlist-cover';
           cover.style.backgroundColor = '#fbe6eb';
-          cover.textContent = '▶';
+          const coverSource = item.coverUrl || (item.videoId ? 'https://i.ytimg.com/vi/' + encodeURIComponent(item.videoId) + '/hqdefault.jpg' : '');
+          if (coverSource) {
+            const image = document.createElement('img');
+            image.className = 'cover-img';
+            image.src = coverSource;
+            image.alt = '';
+            image.loading = 'lazy';
+            image.addEventListener('error', function () {
+              image.remove();
+              cover.textContent = '▶';
+            });
+            cover.appendChild(image);
+          } else {
+            cover.textContent = '▶';
+          }
           card.appendChild(cover);
+          const thumb = document.createElement('button');
+          thumb.type = 'button';
+          thumb.className = 'card-thumb';
+          thumb.setAttribute('aria-label', 'trocar thumb de ' + item.title);
+          thumb.title = 'trocar thumb';
+          thumb.innerHTML = CARD_THUMB_ICON;
+          thumb.addEventListener('click', function (event) {
+            event.stopPropagation();
+            this.pickCardCover(null, { playlist: playlist, item: item });
+          }.bind(this));
+          card.appendChild(thumb);
           const title = document.createElement('div');
           title.className = 'card-title';
           title.textContent = item.title;
@@ -1049,7 +1084,7 @@
       dot.className = 'card-dot';
       dot.style.backgroundColor = track.color || '#a1a1aa';
       const text = document.createElement('span');
-      const playlistItemCount = track.trackIds.length + (track.youtubeItems || []).length;
+      const playlistItemCount = (track.trackIds || []).length + (track.youtubeItems || []).length;
       text.textContent = track.isPlaylist
         ? playlistItemCount + (playlistItemCount === 1 ? ' item' : ' itens')
         : (track.artist || 'áudio ‧ ' + (CATEGORY_LABELS[track.category] || track.category));
@@ -1125,6 +1160,17 @@
           card.appendChild(remove);
         }
       } else {
+        const thumb = document.createElement('button');
+        thumb.type = 'button';
+        thumb.className = 'card-thumb';
+        thumb.setAttribute('aria-label', 'trocar thumb de ' + track.title);
+        thumb.title = 'trocar thumb';
+        thumb.innerHTML = CARD_THUMB_ICON;
+        thumb.addEventListener('click', function (event) {
+          event.stopPropagation();
+          self.pickCardCover(track);
+        });
+        card.appendChild(thumb);
         const edit = document.createElement('button');
         edit.type = 'button';
         edit.className = 'card-edit';
@@ -1182,6 +1228,8 @@
       const previousId = item.offlineAudioId || '';
       const previousFileUrl = item.fileUrl || '';
       const previousFileName = item.fileName || '';
+      const previousCoverId = item.coverMediaId || '';
+      const previousCoverUrl = item.coverUrl || '';
       try {
         const plugins = window.Capacitor && window.Capacitor.Plugins;
         const nativeDownloader = plugins && plugins.YoutubeAudio;
@@ -1216,6 +1264,7 @@
         item.offlineAudioId = audioId;
         item.fileUrl = SMA.audioStore.url(audioId, record.blob);
         item.fileName = record.name || file.name;
+        await this.saveYoutubeThumbnail(item);
         stage = 'salvando a playlist';
         if (!this.persistPlaylists()) throw new Error('não consegui salvar a playlist no aparelho');
         if (previousId && previousId !== audioId) await SMA.audioStore.remove(previousId);
@@ -1226,6 +1275,11 @@
         item.offlineAudioId = previousId;
         item.fileUrl = previousFileUrl;
         item.fileName = previousFileName;
+        if (item.coverMediaId && item.coverMediaId !== previousCoverId) {
+          await SMA.audioStore.remove(item.coverMediaId).catch(() => {});
+        }
+        item.coverMediaId = previousCoverId;
+        item.coverUrl = previousCoverUrl;
         if (audioId) await SMA.audioStore.remove(audioId).catch(() => {});
         item.downloading = false;
         button.disabled = false;
@@ -1244,7 +1298,7 @@
         category: 'custom',
         fileUrl: entry.fileUrl,
         fileName: entry.fileName || '',
-        cover: playlist.cover || this.coverFor(playlist.id),
+        cover: entry.coverUrl || playlist.cover || this.coverFor(playlist.id),
         isPlaylist: false
       }));
       const index = queue.findIndex((track) => track.id === 'youtube-offline-' + item.videoId);
@@ -1269,7 +1323,7 @@
         category: 'custom',
         fileUrl: item.fileUrl,
         fileName: item.fileName || '',
-        cover: playlist.cover || this.coverFor(playlist.id),
+        cover: item.coverUrl || playlist.cover || this.coverFor(playlist.id),
         isPlaylist: false
       }));
       const queue = localTracks.concat(youtubeTracks);
@@ -1461,13 +1515,113 @@
         coverMediaId: playlist.coverMediaId || '',
         trackIds: playlist.trackIds,
         youtubePlaylistId: playlist.youtubePlaylistId || '',
-        youtubeItems: (playlist.youtubeItems || []).map((item) => ({ title: item.title, videoId: item.videoId, author: item.author || '', offlineAudioId: item.offlineAudioId || '', fileName: item.fileName || '' }))
+        youtubeItems: (playlist.youtubeItems || []).map((item) => ({ title: item.title, videoId: item.videoId, author: item.author || '', offlineAudioId: item.offlineAudioId || '', fileName: item.fileName || '', coverMediaId: item.coverMediaId || '' }))
       }));
       return SMA.writeJSON('custom_playlists', saved);
     }
 
     findTrack(trackId) {
       return this.tracks.find(function (track) { return track.id === trackId; }) || null;
+    }
+
+    pickCardCover(track, youtubeTarget) {
+      const self = this;
+      if (!this.cardCoverInput) {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*,.gif';
+        input.hidden = true;
+        input.id = 'card-cover-input';
+        input.addEventListener('change', function (event) {
+          const file = event.target.files && event.target.files[0];
+          event.target.value = '';
+          if (file) self.applyCardCover(file);
+        });
+        document.body.appendChild(input);
+        this.cardCoverInput = input;
+      }
+      this.cardCoverTarget = { track: track || null, youtube: youtubeTarget || null };
+      this.cardCoverInput.click();
+    }
+
+    async applyCardCover(file) {
+      const target = this.cardCoverTarget;
+      this.cardCoverTarget = null;
+      if (!target || !file) return;
+      const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+      if (!allowed.includes(file.type)) {
+        SMA.toast('use uma imagem jpg, png, webp, gif ou avif');
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        SMA.toast('a imagem precisa ter até 15 MB');
+        return;
+      }
+      let coverId = '';
+      let record = null;
+      try {
+        coverId = await SMA.audioStore.put(file, { kind: 'cover' });
+        record = await SMA.audioStore.get(coverId);
+        if (!record || !record.blob) throw new Error('falha ao verificar a mídia salva');
+      } catch (error) {
+        if (coverId) await SMA.audioStore.remove(coverId).catch(function () {});
+        SMA.toast('não consegui salvar essa thumb. confira o espaço disponível.', 'error');
+        return;
+      }
+      const coverUrl = SMA.audioStore.url(coverId, record.blob);
+      if (target.youtube && target.youtube.item) {
+        const item = target.youtube.item;
+        const previousId = item.coverMediaId || '';
+        item.coverMediaId = coverId;
+        item.coverUrl = coverUrl;
+        if (!this.persistPlaylists()) {
+          item.coverMediaId = previousId;
+          item.coverUrl = '';
+          await SMA.audioStore.remove(coverId).catch(function () {});
+          SMA.toast('não consegui salvar a thumb. tente novamente', 'error');
+          return;
+        }
+        if (previousId && previousId !== coverId) await SMA.audioStore.remove(previousId);
+        this.render();
+      } else if (target.track) {
+        const track = target.track;
+        const override = this.overrides[track.id] || {};
+        const previousId = override.coverMediaId || track.coverMediaId || '';
+        track.cover = coverUrl;
+        track.coverMediaType = file.type;
+        track.coverMediaId = coverId;
+        track.usingDefaultCover = false;
+        override.coverMediaId = coverId;
+        override.coverMediaType = file.type;
+        delete override.cover;
+        this.overrides[track.id] = override;
+        this.persistOverrides();
+        if (previousId && previousId !== coverId) await SMA.audioStore.remove(previousId);
+        this.render();
+      }
+      SMA.toast('thumb atualizada ♡');
+    }
+
+    async saveYoutubeThumbnail(item) {
+      if (!item || item.coverMediaId || !item.videoId) return;
+      let coverId = '';
+      try {
+        const response = await fetch('https://i.ytimg.com/vi/' + encodeURIComponent(item.videoId) + '/hqdefault.jpg', { cache: 'force-cache' });
+        if (!response.ok) return;
+        const blob = await response.blob();
+        if (!blob || !blob.size) return;
+        const file = new File([blob], 'thumb-' + item.videoId + '.jpg', { type: blob.type || 'image/jpeg' });
+        coverId = await SMA.audioStore.put(file, { kind: 'cover' });
+        const record = await SMA.audioStore.get(coverId);
+        if (!record || !record.blob) {
+          await SMA.audioStore.remove(coverId).catch(function () {});
+          return;
+        }
+        item.coverMediaId = coverId;
+        item.coverUrl = SMA.audioStore.url(coverId, record.blob);
+      } catch (error) {
+        if (coverId) await SMA.audioStore.remove(coverId).catch(function () {});
+      }
     }
 
     selectCoverMedia(file, kind) {

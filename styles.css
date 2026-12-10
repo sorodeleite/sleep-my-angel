@@ -1994,6 +1994,37 @@ body {
   color: var(--accent-pink-text);
 }
 
+.card-thumb {
+  position: absolute;
+  top: 16px;
+  right: 48px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.2s ease, transform 0.2s ease;
+  z-index: 2;
+}
+
+.card-thumb:hover {
+  color: var(--accent-pink-text);
+  transform: scale(1.08);
+}
+
+.card-thumb svg {
+  width: 14px;
+  height: 14px;
+}
+
+.youtube-import-card .card-thumb {
+  right: 16px;
+}
+
 .cookbook {
   max-width: 1120px;
   margin: 0 auto;
@@ -5846,6 +5877,48 @@ body {
   border-color: var(--accent-pink-text); background: var(--accent-pink); color: var(--accent-pink-text);
 }
 .emoji-style-preview { font-size: 20px; line-height: 1; }
+
+.settings-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 16px 0 4px;
+  padding: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-card);
+}
+
+.settings-tab {
+  flex: 1;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .2s, color .2s, box-shadow .2s;
+}
+
+.settings-tab:hover {
+  color: var(--text-main);
+}
+
+.settings-tab.is-active {
+  background: #fff;
+  color: var(--accent-pink-text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .08);
+}
+
+.settings-pane {
+  padding-top: 2px;
+}
+
+.settings-pane[hidden] {
+  display: none;
+}
 
 #reminder-form {
   margin-top: 20px;

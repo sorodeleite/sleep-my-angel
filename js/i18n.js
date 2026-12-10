@@ -373,7 +373,15 @@
     ['mini pizzas', 'mini pizzas', 'mini pizzas'],
     ['mini pavlova', 'mini pavlovas', 'mini pavlovas'],
     ['leite de morango', 'strawberry milk', 'leche de fresa'],
-    ['pão de queijo caseiro', 'Brazilian cheese bread', 'pan de queso brasileño']
+    ['pão de queijo caseiro', 'Brazilian cheese bread', 'pan de queso brasileño'],
+    ['ajustes', 'settings', 'ajustes'],
+    ['aparência', 'appearance', 'apariencia'],
+    ['dados', 'data', 'datos'],
+    ['trocar thumb', 'change thumbnail', 'cambiar miniatura'],
+    ['thumb atualizada ♡', 'thumbnail updated ♡', 'miniatura actualizada ♡'],
+    ['use uma imagem jpg, png, webp, gif ou avif', 'use a JPG, PNG, WebP, GIF or AVIF image', 'usa una imagen JPG, PNG, WebP, GIF o AVIF'],
+    ['não consegui salvar essa thumb. confira o espaço disponível.', 'could not save this thumbnail. Check the available space.', 'no se pudo guardar esta miniatura. Revisa el espacio disponible.'],
+    ['não consegui salvar a thumb. tente novamente', 'could not save the thumbnail. Try again.', 'no se pudo guardar la miniatura. Inténtalo de nuevo.']
 
   ];
 
