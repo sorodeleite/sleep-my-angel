@@ -233,42 +233,21 @@ jobs:
 
             **novidades desta versão**
 
-            **novidades do cookbook**
-            - seis novas receitas com fichas em português, inglês e espanhol: cheesecake de morango no potinho, pudim de morango, mini pizzas, mini pavlovas, leite de morango e pão de queijo caseiro
-            - nova categoria Salgados para organizar as receitas
+            **scripts repensados**
+            - organização muito mais clara, com três modos: **texto**, **lado a lado** e **quadro**
+            - barra lateral com busca, criação de scripts e importação
+            - importe páginas do **notion** (exportar em html/zip) e do **google docs** (download como página da web)
+            - a importação leva o texto **e as imagens**; também aceita `.docx`, `.html`, `.md` e `.txt`
+            - imagens importadas ficam salvas no aparelho e entram no backup
 
-            **playlists**
-            - playlists podem ser criadas vazias e preenchidas depois
-            - opção para editar o nome, a cor e os áudios de uma playlist existente, incluindo adicionar novos áudios sem perder os que já estavam salvos
+            **playlists do youtube**
+            - importe uma playlist do youtube direto para a biblioteca
+            - baixe o áudio para ouvir offline, com yt-dlp e ffmpeg nativos no android
+            - escolha a capa de cada áudio importado
 
-            **correção visual da biblioteca de livros**
-
-            - menu de três pontinhos agora abre sobre a tela, sem ser cortado pela grade nem ficar atrás dos livros vizinhos
-            - posicionamento automático do menu para aproveitar o espaço disponível acima ou abaixo do botão
-            - largura e altura adaptadas à tela, com rolagem interna quando necessário
-            - menu fecha ao tocar fora dele e é limpo corretamente ao atualizar a estante
-
-            **ajustes visuais**
-
-            - cartões das meditações sem botões sobrepostos: o botão de fila agora é apenas um “+” compacto, alinhado abaixo das informações
-            - opção de colocar ou retirar uma meditação/áudio da tela inicial Avulsas disponível dentro da edição pelo lápis
-            - livros com menu de três pontinhos abaixo de cada capa, reunindo organização por estante, criação de estantes, troca de capa, edição e remoção
-            - remoção dos seletores de estante e controles de zoom que ficavam permanentemente visíveis nos cartões dos livros
-            - nova etapa de enquadramento da capa após escolher uma imagem da galeria, com prévia e controle de zoom antes de salvar
-
-            - reforço do áudio dos trovões: canal de volume independente da chuva para que os relâmpagos sejam realmente audíveis
-            - biblioteca inicial mais organizada: a tela de entrada mostra as pastas e playlists, sem despejar todos os áudios avulsos
-            - nova coleção Avulsas: escolha individualmente quais meditações e áudios aparecem nela
-            - estantes personalizadas para organizar livros em pastas
-            - capas de livros personalizáveis com ajuste de zoom/enquadramento
-            - ampliação das traduções para português, inglês e espanhol em telas da biblioteca, livros, meditações e configurações
-            - manutenção das coleções Corvo Seco e das playlists existentes durante a atualização
-
-            **correções e estabilidade**
-
-            - áudio dos trovões separado do ganho principal da chuva para evitar que a mixagem esconda os efeitos
-            - preservação da seleção existente da pasta Corvo Seco; novas meditações não entram nela automaticamente
-            - armazenamento local das estantes, da organização dos livros e da seleção Avulsas
+            **ajustes**
+            - tela de ajustes organizada em abas: lembretes, aparência e dados
+            - correções de tradução e estabilidade
 
             continue fazendo backups regulares antes de testar versões beta.
           files: sleep-my-angel.apk

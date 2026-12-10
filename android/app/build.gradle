@@ -13,11 +13,11 @@ android {
     namespace = "com.u3unicornios.sleepmyangel"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.u3unicornios.sleepmyangel.youtubetest"
+        applicationId "com.u3unicornios.sleepmyangel"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 11537
-        versionName "1.15.0-beta.39"
+        versionCode 11538
+        versionName "1.15.0-beta.40"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
