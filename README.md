@@ -28,7 +28,7 @@ leia a [**Política de Privacidade**](https://github.com/sorodeleite/sleep-my-an
 
 - **library** no estilo spotify, em tons de cinza e pastel, com busca, filtros e playlists. já vem com a **corvo seco**, que junta todas as meditações.
 - **meditações com nome e autor** — os arquivos seguem `nome_pessoa`, e o cartão mostra a meditação primeiro e a pessoa embaixo. elas vão **dentro do apk** (versão leve em `media/`), então tocam offline no celular.
-- **scripts** — páginas livres no estilo milanote, com notas, listas, fotos, vídeos, áudios e **adesivos** pra colar no quadro.
+- **scripts** — páginas livres no estilo milanote, com três jeitos de ver (**texto**, **lado a lado** e **quadro**), notas, listas, fotos, vídeos, áudios e **adesivos** pra colar no quadro. dá pra **importar do notion ou do google docs** exportando em html/zip ou `.docx` — o texto e as imagens vêm juntos.
 - **calendar** — calendário fofinho com tarefas coloridas, eventos de vários dias, carinhas, foto do dia e **adesivos**; dá pra trocar o fundo, as cores, a letra e os quadradinhos no 🎨.
 - **estante** estilo kindle pra `.epub`, `.pdf` e `.txt`, com índice, progresso salvo, tema sépia/claro/escuro e troca de capa, nome e autor.
 - **modo texto no pdf** — o pdf abre na página como sempre, mas o botão **texto** refaz ele em parágrafos: letra do tamanho que quiser, tema escuro e trechos marcados. livro escaneado (só imagem) continua na página, porque aí precisa de OCR. (essa função ainda está em teste.) 

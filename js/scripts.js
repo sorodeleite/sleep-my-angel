@@ -4,6 +4,19 @@
   const DB_NAME = 'sma_scripts_media';
   const STORE_NAME = 'blobs';
   const STICKER_MANIFEST_URL = 'assets/stickers/manifest.json';
+  const DOC_MEDIA_PREFIX = 'sma-media:';
+  const TRANSPARENT_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+  const MAX_IMPORT_FILE = 120 * 1024 * 1024;
+  const MAX_IMPORT_TOTAL = 240 * 1024 * 1024;
+  const MAX_ZIP_ENTRIES = 5000;
+  const MAX_ZIP_UNCOMPRESSED = 420 * 1024 * 1024;
+  const MAX_IMPORT_IMAGES = 220;
+  const MAX_IMPORT_PAGES = 60;
+  const MAX_PASTE_IMAGES = 12;
+
+  const ACCEPTED_IMPORT = /\.(zip|html?|docx|md|txt)$/i;
+  const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|bmp|svg|tiff?)$/i;
 
   const CATEGORY_LABELS = {
     all: 'todos',
@@ -23,11 +36,14 @@
 
   const PAGE_ICONS = ['🦢', '🎀', '🕯️', '📖', '🌙', '🌷', '🧸', '💌', '🩰', '✨', '🍓', '🎧'];
   const CARD_TINTS = ['cream', 'rose', 'sage', 'butter', 'lavender'];
+  const MODE_ALIASES = { pagina: 'texto', texto: 'texto', misto: 'lado', lado: 'lado', quadro: 'quadro' };
 
   let root = null;
   let initialized = false;
   let dbPromise = null;
   const blobUrlCache = new Map();
+  let storageWarningShown = false;
+
   let stickerState = {
     loaded: false,
     loading: false,
@@ -36,6 +52,13 @@
     activeCategory: 'all',
     query: '',
     open: false
+  };
+
+  let ui = {
+    addMenuOpen: false,
+    importOpen: false,
+    importBusy: false,
+    importStatus: null
   };
 
   let state = {
@@ -56,10 +79,61 @@
     return SMA.escapeHTML ? SMA.escapeHTML(value) : String(value || '');
   }
 
+  function toast(msg, tone) {
+    if (typeof SMA.toast === 'function') SMA.toast(msg, tone);
+  }
+
+  function pageViewMode(page) {
+    return MODE_ALIASES[page && page.mode] || 'lado';
+  }
+
+  function sourceLabel(source) {
+    if (source === 'notion') return 'importado do notion';
+    if (source === 'drive') return 'importado do google docs';
+    return 'importado de arquivo';
+  }
+
+  function sourceIcon(source) {
+    if (source === 'notion') return '📝';
+    if (source === 'drive') return '📄';
+    return '📥';
+  }
+
+  function fileNameTitle(name) {
+    if (SMA.fileNameTitle) return SMA.fileNameTitle(name);
+    return String(name || '').replace(/\.[^.]+$/, '').trim();
+  }
+
+  function mimeFromPath(path) {
+    const ext = String(path || '').split('.').pop().toLowerCase();
+    const map = {
+      png: 'image/png',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      gif: 'image/gif',
+      webp: 'image/webp',
+      avif: 'image/avif',
+      bmp: 'image/bmp',
+      svg: 'image/svg+xml',
+      tif: 'image/tiff',
+      tiff: 'image/tiff'
+    };
+    return map[ext] || 'application/octet-stream';
+  }
+
   function sanitizeRichHtml(value) {
     const source = String(value == null ? '' : value);
-    const allowed = new Set(['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'H1', 'H2', 'H3', 'H4', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'A', 'IMG', 'HR', 'PRE', 'CODE', 'SPAN', 'DIV']);
-    const blocked = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'MATH', 'TEMPLATE', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'OPTION', 'VIDEO', 'AUDIO', 'SOURCE', 'LINK', 'META', 'BASE']);
+    const allowed = new Set([
+      'P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'S', 'MARK', 'SMALL',
+      'H1', 'H2', 'H3', 'H4', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'A', 'IMG',
+      'HR', 'PRE', 'CODE', 'SPAN', 'DIV', 'FIGURE', 'FIGCAPTION', 'TABLE',
+      'THEAD', 'TBODY', 'TR', 'TH', 'TD'
+    ]);
+    const blocked = new Set([
+      'SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'MATH', 'TEMPLATE',
+      'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'OPTION', 'VIDEO', 'AUDIO',
+      'SOURCE', 'LINK', 'META', 'BASE', 'CANVAS', 'NOSCRIPT'
+    ]);
     let parsed;
     try {
       parsed = new DOMParser().parseFromString(source, 'text/html');
@@ -71,7 +145,7 @@
     function safeUrl(raw, image) {
       const value = String(raw || '').trim();
       if (!value || /^\s*javascript:/i.test(value) || /^\s*vbscript:/i.test(value)) return '';
-      if (image && /^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(value)) return value;
+      if (image && /^data:image\/(?:png|jpeg|gif|webp|avif|bmp);base64,/i.test(value)) return value;
       try {
         const url = new URL(value, document.baseURI);
         if (url.protocol === 'https:' || url.protocol === 'http:' || (!image && url.protocol === 'mailto:')) return url.href;
@@ -105,12 +179,21 @@
           const title = child.getAttribute('title');
           if (title) clean.setAttribute('title', title.slice(0, 240));
         } else if (tag === 'IMG') {
-          const src = safeUrl(child.getAttribute('src'), true);
-          if (!src) return;
-          clean.setAttribute('src', src);
+          const mediaId = String(child.getAttribute('data-media-id') || '').trim();
+          if (mediaId && /^[A-Za-z0-9_-]+$/.test(mediaId)) {
+            clean.setAttribute('data-media-id', mediaId);
+            clean.setAttribute('src', DOC_MEDIA_PREFIX + mediaId);
+          } else {
+            const src = safeUrl(child.getAttribute('src'), true);
+            if (!src) return;
+            clean.setAttribute('src', src);
+          }
           clean.setAttribute('alt', (child.getAttribute('alt') || '').slice(0, 240));
           const title = child.getAttribute('title');
           if (title) clean.setAttribute('title', title.slice(0, 240));
+        } else if (tag === 'TD' || tag === 'TH') {
+          const colspan = child.getAttribute('colspan');
+          if (colspan && /^\d{1,2}$/.test(colspan)) clean.setAttribute('colspan', colspan);
         }
         targetNode.appendChild(clean);
         if (tag !== 'IMG' && tag !== 'BR' && tag !== 'HR') copyChildren(child, clean);
@@ -121,24 +204,27 @@
     return output.innerHTML;
   }
 
-  function insertSafeEditorPaste(event, editor) {
-    if (!event.clipboardData) return false;
-    event.preventDefault();
-    const html = event.clipboardData.getData('text/html');
-    const plain = event.clipboardData.getData('text/plain');
-    const safe = html ? sanitizeRichHtml(html) : '';
-    if (safe) document.execCommand('insertHTML', false, safe);
-    else if (plain) document.execCommand('insertText', false, plain);
-    const page = activePage();
-    if (page) {
-      page.docHtml = sanitizeRichHtml(editor.innerHTML);
-      persist();
-    }
-    return true;
+  function displayDocHtml(html) {
+    return sanitizeRichHtml(html).replace(/src="sma-media:[^"]*"/gi, 'src="' + TRANSPARENT_PIXEL + '"');
   }
 
-  function toast(msg) {
-    if (typeof SMA.toast === 'function') SMA.toast(msg);
+  function collectDocMediaIds(html) {
+    const ids = new Set();
+    const source = String(html || '');
+    const pattern = /(?:sma-media:|data-media-id=["'])([A-Za-z0-9_-]+)/g;
+    let match;
+    while ((match = pattern.exec(source))) ids.add(match[1]);
+    return ids;
+  }
+
+  function pageMediaIds(page) {
+    const ids = new Set();
+    if (!page) return ids;
+    (page.cards || []).forEach(function (card) {
+      if (card && card.mediaId) ids.add(card.mediaId);
+    });
+    collectDocMediaIds(page.docHtml).forEach(function (id) { ids.add(id); });
+    return ids;
   }
 
   function openDb() {
@@ -203,7 +289,7 @@
   async function deleteBlob(id) {
     if (!id) return;
     const stillUsed = state.pages.some(function (page) {
-      return (page.cards || []).some(function (card) { return card.mediaId === id; });
+      return pageMediaIds(page).has(id);
     });
     if (stillUsed) return;
     const cached = blobUrlCache.get(id);
@@ -222,15 +308,197 @@
     } catch (error) {}
   }
 
+  function hydrateMedia(scope) {
+    if (!scope) return;
+    const els = scope.querySelectorAll('img[data-media-id], video[data-media-id], audio[data-media-id]');
+    els.forEach(function (el) {
+      const id = el.getAttribute('data-media-id');
+      if (!id) return;
+      getBlobUrl(id).then(function (url) {
+        if (url && el.isConnected) {
+          if (el.getAttribute('src') !== url) el.setAttribute('src', url);
+          el.classList.remove('is-missing-media');
+        } else if (el.isConnected) {
+          el.classList.add('is-missing-media');
+        }
+      });
+    });
+  }
+
+  function removeObjectUrl(url) {
+    if (url && /^blob:/i.test(url)) {
+      try { URL.revokeObjectURL(url); } catch (error) {}
+    }
+  }
+
+  async function optimizeImageBlob(blob, limit) {
+    if (!blob || !/^image\//i.test(blob.type || '')) return blob;
+    if (/gif|svg/i.test(blob.type)) return blob;
+    const max = limit || 1800;
+    try {
+      const bitmap = await createImageBitmap(blob);
+      const longest = Math.max(bitmap.width || 0, bitmap.height || 0);
+      if (longest <= max && blob.size < 1100 * 1024) {
+        if (typeof bitmap.close === 'function') bitmap.close();
+        return blob;
+      }
+      const scale = Math.min(1, max / Math.max(1, longest));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round((bitmap.width || 1) * scale));
+      canvas.height = Math.max(1, Math.round((bitmap.height || 1) * scale));
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      if (typeof bitmap.close === 'function') bitmap.close();
+      const outType = /png/i.test(blob.type) ? 'image/png' : 'image/jpeg';
+      const optimized = await new Promise(function (resolve) {
+        canvas.toBlob(resolve, outType, 0.86);
+      });
+      return optimized && optimized.size && optimized.size < blob.size ? optimized : blob;
+    } catch (error) {
+      return blob;
+    }
+  }
+
+  async function storeImageBlob(blob, name) {
+    const optimized = await optimizeImageBlob(blob, 1800);
+    const id = uid('media');
+    const type = optimized.type || blob.type || 'application/octet-stream';
+    const file = new File([optimized], name || 'imagem', { type: type });
+    await saveBlob(id, file);
+    return id;
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const value = String(dataUrl || '');
+    const match = /^data:([^;,]+)?((?:;[^,]*)*),(.*)$/i.exec(value);
+    if (!match) return null;
+    const mime = match[1] || 'application/octet-stream';
+    const meta = match[2] || '';
+    const data = match[3] || '';
+    try {
+      if (/;base64/i.test(meta)) {
+        const binary = atob(data.replace(/\s+/g, ''));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        return new Blob([bytes], { type: mime });
+      }
+      return new Blob([decodeURIComponent(data)], { type: mime });
+    } catch (error) {
+      return null;
+    }
+  }
+
+  async function fetchImageBlob(url, timeoutMs) {
+    try {
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = controller ? setTimeout(function () { controller.abort(); }, timeoutMs || 12000) : null;
+      const response = await fetch(url, {
+        mode: 'cors',
+        credentials: 'omit',
+        cache: 'force-cache',
+        signal: controller ? controller.signal : undefined
+      });
+      if (timer) clearTimeout(timer);
+      if (!response.ok) return null;
+      const blob = await response.blob();
+      if (!blob || !blob.size || blob.size > 18 * 1024 * 1024) return null;
+      if (blob.type && !/^image\//i.test(blob.type)) return null;
+      return blob;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  async function normalizeDocImages(editor) {
+    if (!editor) return;
+    const page = activePage();
+    if (!page) return;
+    const imgs = Array.from(editor.querySelectorAll('img')).filter(function (img) {
+      if (img.getAttribute('data-media-id')) return false;
+      const src = img.getAttribute('src') || '';
+      return /^data:image\//i.test(src) || /^blob:/i.test(src) || /^https?:/i.test(src);
+    }).slice(0, MAX_PASTE_IMAGES);
+    if (!imgs.length) return;
+
+    let changed = false;
+    let failed = 0;
+    for (const img of imgs) {
+      if (!img.isConnected) continue;
+      const src = img.getAttribute('src') || '';
+      let blob = null;
+      if (/^data:image\//i.test(src)) {
+        blob = dataUrlToBlob(src);
+      } else if (/^blob:/i.test(src)) {
+        try {
+          const response = await fetch(src);
+          if (response.ok) blob = await response.blob();
+        } catch (error) {}
+      } else if (/^https?:/i.test(src)) {
+        blob = await fetchImageBlob(src, 6000);
+        if (!blob) failed += 1;
+      }
+      if (!blob) continue;
+      try {
+        const id = await storeImageBlob(blob, img.getAttribute('alt') || 'imagem colada');
+        if (!img.isConnected) continue;
+        img.setAttribute('data-media-id', id);
+        img.setAttribute('src', DOC_MEDIA_PREFIX + id);
+        img.removeAttribute('srcset');
+        removeObjectUrl(src);
+        changed = true;
+      } catch (error) {}
+    }
+    if (changed) {
+      page.docHtml = sanitizeRichHtml(editor.innerHTML);
+      persist();
+    }
+    hydrateMedia(editor);
+    updateDocStats();
+    if (failed) {
+      toast('algumas imagens externas não puderam ser baixadas. importe o arquivo exportado para manter todas');
+    }
+  }
+
+  async function insertSafeEditorPaste(event, editor) {
+    if (!event.clipboardData) return false;
+    event.preventDefault();
+    const html = event.clipboardData.getData('text/html');
+    const plain = event.clipboardData.getData('text/plain');
+    const files = Array.from(event.clipboardData.files || []).filter(function (file) {
+      return file && /^image\//i.test(file.type || '');
+    });
+
+    if (html) {
+      const safe = sanitizeRichHtml(html);
+      if (safe) document.execCommand('insertHTML', false, safe);
+    } else if (plain) {
+      document.execCommand('insertText', false, plain);
+    } else if (files.length) {
+      files.slice(0, MAX_PASTE_IMAGES).forEach(function (file) {
+        const url = URL.createObjectURL(file);
+        document.execCommand('insertHTML', false, '<img src="' + url + '" alt="">');
+      });
+    }
+
+    const page = activePage();
+    if (page) {
+      page.docHtml = sanitizeRichHtml(editor.innerHTML);
+      persist();
+    }
+    hydrateMedia(editor);
+    normalizeDocImages(editor);
+    updateDocStats();
+    return true;
+  }
+
   function defaultPages() {
     return [
       {
         id: uid('page'),
         icon: '🦢',
         title: 'meu script principal',
-        subtitle: 'um cantinho meio notion, meio milanote — cola textos, fotos, vídeos, áudios e adesivos',
-        mode: 'misto',
-        docHtml: '<p>Escreva aqui seu script, afirmações, rotina ou cenas detalhadas. Você pode <strong>copiar e colar</strong> direto daqui, organizar em listas ou montar um quadro visual logo abaixo.</p>',
+        subtitle: 'um cantinho meio notion, meio milanote — texto de um lado, quadro do outro',
+        mode: 'lado',
+        docHtml: '<p>Escreva aqui seu script, afirmações, rotina ou cenas detalhadas. Você pode <strong>copiar e colar</strong> direto daqui, organizar em listas ou montar um quadro visual.</p>',
         cards: [
           {
             id: uid('card'),
@@ -285,6 +553,11 @@
           changed = true;
         }
       }
+      const mode = pageViewMode(page);
+      if (page.mode !== mode) {
+        page.mode = mode;
+        changed = true;
+      }
       (page.cards || []).forEach(function (card) {
         if (card && card.type === 'sticker') {
           const next = fixStickerPath(card.src);
@@ -305,20 +578,15 @@
       state.activePageId = saved.activePageId || saved.pages[0].id;
       state.sidebarOpen = saved.sidebarOpen !== false;
       if (migratePages(state.pages)) {
-        SMA.writeJSON(STORAGE_KEY, {
-          activePageId: state.activePageId,
-          sidebarOpen: state.sidebarOpen,
-          pages: state.pages
-        });
+        persistState();
       }
     } else {
       state.pages = defaultPages();
       state.activePageId = state.pages[0].id;
       state.sidebarOpen = true;
     }
+    if (window.innerWidth <= 820) state.sidebarOpen = false;
   }
-
-  let storageWarningShown = false;
 
   function persistState() {
     if (!SMA.writeJSON) return false;
@@ -355,59 +623,56 @@
 
   function nextCardCoords(page) {
     const count = (page && page.cards ? page.cards.length : 0);
-    const col = count % 3;
-    const row = Math.floor(count / 3) % 4;
+    const col = count % 2;
+    const row = Math.floor(count / 2) % 4;
     return {
-      x: 28 + col * 260 + (row % 2) * 18,
-      y: 28 + row * 185
+      x: 28 + col * 270,
+      y: 28 + row * 192
     };
   }
 
-  async function loadStickers() {
-    if (stickerState.loaded || stickerState.loading) return;
-    stickerState.loading = true;
-    try {
-      let list = Array.isArray(window.SMA_STICKER_MANIFEST) ? window.SMA_STICKER_MANIFEST : null;
-      if (!list) {
-        const response = await fetch(STICKER_MANIFEST_URL);
-        const data = await response.json();
-        list = Array.isArray(data && data.stickers) ? data.stickers : [];
-      }
-      const categories = new Set(['all']);
-      stickerState.all = list.map(function (rel) {
-        const parts = String(rel).split('/');
-        const category = parts.length >= 4 ? parts[2] : 'random';
-        categories.add(category);
-        return {
-          path: String(rel),
-          category: category,
-          name: (parts[parts.length - 1] || '').replace(/\.[^.]+$/, '')
-        };
-      });
-      stickerState.categories = Array.from(categories);
-      stickerState.loaded = true;
-    } catch (error) {
-      toast('não consegui carregar os adesivos');
-    } finally {
-      stickerState.loading = false;
-      renderStickerDrawer();
-    }
-  }
-
-  function addPage(initial) {
+  function addPage(initial, focusEditor) {
     const page = Object.assign({
       id: uid('page'),
       icon: PAGE_ICONS[state.pages.length % PAGE_ICONS.length],
       title: 'novo script',
-      subtitle: 'notas, referências, fotos, vídeos e adesivos',
-      mode: 'misto',
+      subtitle: 'escreva, cole referências ou monte um quadro',
+      mode: 'texto',
       docHtml: '<p></p>',
       cards: []
     }, initial || {});
+    page.mode = pageViewMode(page);
     state.pages.push(page);
     state.activePageId = page.id;
     saveNow();
     render();
+    if (focusEditor) focusDocEditor();
+    else focusTitleInput();
+    return page;
+  }
+
+  function focusDocEditor() {
+    const editor = root && root.querySelector('#scripts-doc-editor');
+    if (!editor) return;
+    editor.focus();
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    const selection = window.getSelection();
+    if (selection) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    requestAnimationFrame(function () {
+      if (editor.isConnected) editor.scrollIntoView({ block: 'center' });
+    });
+  }
+
+  function focusTitleInput() {
+    const input = root && root.querySelector('#scripts-title-input');
+    if (!input) return;
+    input.focus();
+    input.select();
   }
 
   async function duplicatePage(pageId) {
@@ -416,7 +681,9 @@
     const copy = JSON.parse(JSON.stringify(src));
     copy.id = uid('page');
     copy.title = (copy.title || 'script') + ' (cópia)';
+    copy.mode = pageViewMode(copy);
     let missingMedia = false;
+
     for (const card of copy.cards || []) {
       card.id = uid('card');
       if (!card.mediaId) continue;
@@ -436,22 +703,41 @@
         missingMedia = true;
       }
     }
+
+    const docIds = Array.from(collectDocMediaIds(src.docHtml));
+    for (const oldId of docIds) {
+      const blob = await getBlob(oldId);
+      if (!blob) {
+        missingMedia = true;
+        continue;
+      }
+      const newId = uid('media');
+      try {
+        await saveBlob(newId, blob);
+        copy.docHtml = String(copy.docHtml || '')
+          .split(DOC_MEDIA_PREFIX + oldId).join(DOC_MEDIA_PREFIX + newId)
+          .split('data-media-id="' + oldId + '"').join('data-media-id="' + newId + '"')
+          .split("data-media-id='" + oldId + "'").join("data-media-id='" + newId + "'");
+      } catch (error) {
+        missingMedia = true;
+      }
+    }
+
     state.pages.push(copy);
     state.activePageId = copy.id;
     saveNow();
     render();
-    toast(missingMedia ? 'script copiado, mas uma mídia não pôde ser recuperada' : 'página duplicada com todas as mídias');
+    toast(missingMedia ? 'script copiado, mas alguma mídia não pôde ser recuperada' : 'script duplicado com todas as mídias');
   }
 
   function removePage(pageId) {
     if (state.pages.length <= 1) {
-      toast('precisa ficar pelo menos uma página');
+      toast('precisa ficar pelo menos um script');
       return;
     }
     const page = state.pages.find(function (p) { return p.id === pageId; });
-    const mediaIds = page && Array.isArray(page.cards)
-      ? page.cards.map(function (card) { return card.mediaId; }).filter(Boolean)
-      : [];
+    if (!page) return;
+    const mediaIds = Array.from(pageMediaIds(page));
     state.pages = state.pages.filter(function (p) { return p.id !== pageId; });
     mediaIds.forEach(function (mediaId) { deleteBlob(mediaId); });
     if (state.activePageId === pageId) {
@@ -463,7 +749,7 @@
 
   function addCardToActive(card) {
     const page = activePage();
-    if (!page) return;
+    if (!page) return null;
     const coords = nextCardCoords(page);
     const created = Object.assign({
       id: uid('card'),
@@ -593,8 +879,780 @@
     }
   }
 
+  function spotifyEmbedUrl(raw) {
+    const value = String(raw || '').trim();
+    const match = value.match(/^https?:\/\/(?:open\.)?spotify\.com\/(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)(?:[/?#]|$)/i);
+    if (!match) return '';
+    return 'https://open.spotify.com/embed/' + match[1].toLowerCase() + '/' + match[2];
+  }
+
+  async function addDocImages(files) {
+    const editor = root && root.querySelector('#scripts-doc-editor');
+    const page = activePage();
+    if (!editor || !page || !files || !files.length) return;
+    let added = 0;
+    for (const file of Array.from(files)) {
+      if (!file || !/^image\//i.test(file.type || '')) continue;
+      try {
+        const id = await storeImageBlob(file, file.name || 'imagem');
+        const img = document.createElement('img');
+        img.setAttribute('data-media-id', id);
+        img.setAttribute('src', DOC_MEDIA_PREFIX + id);
+        img.setAttribute('alt', (file.name || '').replace(/\.[^.]+$/, ''));
+        editor.appendChild(img);
+        added += 1;
+      } catch (error) {}
+    }
+    if (!added) {
+      toast('não consegui adicionar essa imagem');
+      return;
+    }
+    page.docHtml = sanitizeRichHtml(editor.innerHTML);
+    saveNow();
+    hydrateMedia(editor);
+    updateDocStats();
+    toast(added === 1 ? 'imagem adicionada ao texto' : added + ' imagens adicionadas ao texto');
+    editor.focus();
+  }
+
+  function buildImportPage(result, fallbackTitle) {
+    const source = result.source || 'file';
+    const title = String(result.title || fallbackTitle || 'script importado').replace(/\s+/g, ' ').trim().slice(0, 140);
+    return {
+      id: uid('page'),
+      icon: sourceIcon(source),
+      title: title || 'script importado',
+      subtitle: sourceLabel(source),
+      mode: 'texto',
+      docHtml: sanitizeRichHtml(result.docHtml || ''),
+      cards: []
+    };
+  }
+
+  function normalizeZipPath(value) {
+    return String(value || '')
+      .replace(/\\/g, '/')
+      .replace(/^\.\//, '')
+      .replace(/^\/+/, '')
+      .replace(/\/+/g, '/');
+  }
+
+  function resolveRelativePath(baseDir, relative) {
+    const clean = normalizeZipPath(relative);
+    if (!baseDir) return clean;
+    const parts = (baseDir + '/' + clean).split('/');
+    const output = [];
+    parts.forEach(function (part) {
+      if (!part || part === '.') return;
+      if (part === '..') output.pop();
+      else output.push(part);
+    });
+    return output.join('/');
+  }
+
+  function buildZipImageIndex(entries) {
+    const byPath = new Map();
+    const byBase = new Map();
+    entries.forEach(function (entry) {
+      if (!entry || entry.dir || !IMAGE_EXT.test(entry.name)) return;
+      const full = normalizeZipPath(entry.name).toLowerCase();
+      byPath.set(full, entry);
+      const base = full.split('/').pop();
+      if (base && !byBase.has(base)) byBase.set(base, entry);
+    });
+    return { byPath: byPath, byBase: byBase };
+  }
+
+  function zipImageEntry(index, htmlPath, src) {
+    const raw = String(src || '').trim();
+    if (!raw || /^(?:data:|https?:|blob:|javascript:)/i.test(raw)) return null;
+    let decoded = raw.split('#')[0].split('?')[0];
+    try { decoded = decodeURIComponent(decoded); } catch (error) {}
+    const baseDir = htmlPath && htmlPath.indexOf('/') >= 0 ? htmlPath.slice(0, htmlPath.lastIndexOf('/')) : '';
+    const candidates = [
+      resolveRelativePath(baseDir, decoded),
+      normalizeZipPath(decoded)
+    ];
+    for (const candidate of candidates) {
+      const entry = index.byPath.get(candidate.toLowerCase());
+      if (entry) return entry;
+    }
+    const base = normalizeZipPath(decoded).split('/').pop().toLowerCase();
+    return index.byBase.get(base) || null;
+  }
+
+  async function zipEntryBlob(entry) {
+    if (!entry) return null;
+    const buffer = await entry.async('arraybuffer');
+    return new Blob([buffer], { type: mimeFromPath(entry.name) });
+  }
+
+  function detectHtmlSource(doc) {
+    if (!doc) return 'file';
+    const generatorMeta = doc.querySelector('meta[name="generator"]');
+    const generator = generatorMeta ? String(generatorMeta.getAttribute('content') || '') : '';
+    if (/notion/i.test(generator)) return 'notion';
+    if (/google/i.test(generator)) return 'drive';
+    if (doc.querySelector('.notion-page-content, .notion-page, .page-body')) return 'notion';
+    if (doc.querySelector('[id^="docs-internal-guid"], .docs-editor')) return 'drive';
+    return 'file';
+  }
+
+  function htmlTitle(doc, fallback) {
+    const candidates = [
+      doc && doc.querySelector('.page-title'),
+      doc && doc.querySelector('header h1'),
+      doc && doc.querySelector('h1'),
+      doc && doc.querySelector('title')
+    ];
+    for (const node of candidates) {
+      const text = node && String(node.textContent || '').replace(/\s+/g, ' ').trim();
+      if (text && text.length <= 180) return text;
+    }
+    return fallback || 'script importado';
+  }
+
+  function convertNotionCheckboxes(content) {
+    Array.from(content.querySelectorAll('li')).forEach(function (li) {
+      const box = li.querySelector('.checkbox');
+      if (!box) return;
+      const checked = /checkbox-on|checked/i.test(box.className || '');
+      if (checked) li.insertBefore(document.createTextNode('☑ '), li.firstChild);
+      else li.insertBefore(document.createTextNode('☐ '), li.firstChild);
+      box.remove();
+    });
+  }
+
+  async function importHtmlText(htmlText, options) {
+    const opts = options || {};
+    let doc;
+    try {
+      doc = new DOMParser().parseFromString(String(htmlText || ''), 'text/html');
+    } catch (error) {
+      throw new Error('não consegui ler esse arquivo html');
+    }
+    const source = detectHtmlSource(doc);
+    let content = doc.querySelector('.page-content')
+      || doc.querySelector('.page-body')
+      || doc.querySelector('article')
+      || doc.body;
+    if (!content) throw new Error('não encontrei conteúdo nesse html');
+
+    content.querySelectorAll('header, script, style, noscript, iframe, object, embed, form, input, button, select, textarea, svg, canvas, link, meta, base').forEach(function (node) {
+      node.remove();
+    });
+    convertNotionCheckboxes(content);
+
+    const imgs = Array.from(content.querySelectorAll('img')).slice(0, MAX_IMPORT_IMAGES);
+    let images = 0;
+    let missing = 0;
+    let remoteTries = 0;
+
+    for (const img of imgs) {
+      let src = img.getAttribute('src') || '';
+      if (!src) {
+        const srcset = img.getAttribute('srcset') || '';
+        if (srcset) src = srcset.split(',')[0].trim().split(/\s+/)[0];
+      }
+      const alt = img.getAttribute('alt') || img.getAttribute('title') || '';
+      if (!src) {
+        missing += 1;
+        img.remove();
+        continue;
+      }
+      if (/^data:image\//i.test(src)) {
+        const blob = dataUrlToBlob(src);
+        if (blob) {
+          try {
+            const id = await storeImageBlob(blob, alt || 'imagem');
+            img.setAttribute('data-media-id', id);
+            img.setAttribute('src', DOC_MEDIA_PREFIX + id);
+            img.removeAttribute('srcset');
+            images += 1;
+            continue;
+          } catch (error) {}
+        }
+        missing += 1;
+        img.remove();
+        continue;
+      }
+      if (/^https?:/i.test(src)) {
+        if (opts.fetchRemote !== false && remoteTries < 16) {
+          remoteTries += 1;
+          const remoteBlob = await fetchImageBlob(src, 6000);
+          if (remoteBlob) {
+            try {
+              const id = await storeImageBlob(remoteBlob, alt || 'imagem');
+              img.setAttribute('data-media-id', id);
+              img.setAttribute('src', DOC_MEDIA_PREFIX + id);
+              img.removeAttribute('srcset');
+              images += 1;
+              continue;
+            } catch (error) {}
+          }
+        }
+        img.setAttribute('src', src);
+        img.removeAttribute('srcset');
+        continue;
+      }
+      let blob = null;
+      if (opts.resolveImage) {
+        try { blob = await opts.resolveImage(src); } catch (error) { blob = null; }
+      }
+      if (!blob) {
+        missing += 1;
+        const altText = alt || 'imagem importada';
+        img.replaceWith(document.createTextNode('[' + altText + ']'));
+        continue;
+      }
+      try {
+        const id = await storeImageBlob(blob, alt || 'imagem');
+        img.setAttribute('data-media-id', id);
+        img.setAttribute('src', DOC_MEDIA_PREFIX + id);
+        img.removeAttribute('srcset');
+        images += 1;
+      } catch (error) {
+        missing += 1;
+        img.remove();
+      }
+    }
+
+    const safeHtml = sanitizeRichHtml(content.innerHTML);
+    const textOnly = safeHtml.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+    if (!textOnly && !images) {
+      throw new Error('esse arquivo não tem texto nem imagens que eu consiga importar');
+    }
+
+    return {
+      title: htmlTitle(doc, opts.titleFallback),
+      docHtml: safeHtml,
+      source: opts.source || source,
+      images: images,
+      missing: missing
+    };
+  }
+
+  function xmlAttr(node, name) {
+    if (!node || !node.attributes) return '';
+    for (const attr of Array.from(node.attributes)) {
+      if (attr.localName === name || attr.name === name || attr.name.endsWith(':' + name)) return attr.value;
+    }
+    return '';
+  }
+
+  function xmlChild(node, name) {
+    if (!node) return null;
+    for (const child of Array.from(node.children || [])) {
+      if (child.localName === name) return child;
+    }
+    return null;
+  }
+
+  function xmlAll(node, name) {
+    if (!node) return [];
+    try {
+      return Array.from(node.getElementsByTagNameNS('*', name));
+    } catch (error) {
+      return [];
+    }
+  }
+
+  async function importDocx(file) {
+    if (!window.JSZip) throw new Error('o leitor de .docx não está disponível');
+    const zip = await JSZip.loadAsync(file);
+    const docEntry = zip.file('word/document.xml');
+    if (!docEntry) throw new Error('esse .docx parece incompleto');
+    const relsEntry = zip.file('word/_rels/document.xml.rels');
+    const rels = {};
+    if (relsEntry) {
+      const relsDoc = new DOMParser().parseFromString(await relsEntry.async('text'), 'application/xml');
+      xmlAll(relsDoc, 'Relationship').forEach(function (rel) {
+        const id = rel.getAttribute('Id') || rel.getAttribute('id');
+        if (!id) return;
+        rels[id] = {
+          target: rel.getAttribute('Target') || '',
+          external: /external/i.test(rel.getAttribute('TargetMode') || '')
+        };
+      });
+    }
+
+    const doc = new DOMParser().parseFromString(await docEntry.async('text'), 'application/xml');
+    const body = xmlAll(doc, 'body')[0];
+    if (!body) throw new Error('não encontrei o texto desse .docx');
+
+    const ctx = { zip: zip, rels: rels, images: 0 };
+    const parts = [];
+    let listTag = null;
+
+    function closeList() {
+      if (listTag) {
+        parts.push('</' + listTag + '>');
+        listTag = null;
+      }
+    }
+
+    async function docxImageHtml(rid) {
+      if (!rid || ctx.images >= MAX_IMPORT_IMAGES) return '';
+      const rel = ctx.rels[rid];
+      if (!rel || rel.external) return '';
+      const path = resolveRelativePath('word', rel.target);
+      let entry = zip.file(path);
+      if (!entry) {
+        const base = normalizeZipPath(rel.target).split('/').pop().toLowerCase();
+        const found = Object.keys(zip.files).find(function (name) {
+          return !zip.files[name].dir && name.toLowerCase().split('/').pop() === base;
+        });
+        if (found) entry = zip.files[found];
+      }
+      if (!entry) return '';
+      try {
+        const blob = await zipEntryBlob(entry);
+        if (!blob) return '';
+        const id = await storeImageBlob(blob, entry.name || 'imagem');
+        ctx.images += 1;
+        return '<img data-media-id="' + id + '" src="' + DOC_MEDIA_PREFIX + id + '" alt="">';
+      } catch (error) {
+        return '';
+      }
+    }
+
+    async function walkRun(run) {
+      const rPr = xmlChild(run, 'rPr');
+      const bold = Boolean(rPr && xmlChild(rPr, 'b'));
+      const italic = Boolean(rPr && xmlChild(rPr, 'i'));
+      const underline = Boolean(rPr && xmlChild(rPr, 'u'));
+      let inner = '';
+      for (const child of Array.from(run.children || [])) {
+        const name = child.localName;
+        if (name === 't') inner += esc(child.textContent || '');
+        else if (name === 'tab') inner += ' ';
+        else if (name === 'br' || name === 'cr') inner += '<br>';
+        else if (name === 'drawing' || name === 'pict') {
+          const blips = xmlAll(child, 'blip');
+          for (const blip of blips) {
+            const rid = xmlAttr(blip, 'embed') || xmlAttr(blip, 'link');
+            inner += await docxImageHtml(rid);
+          }
+          const pictures = xmlAll(child, 'imagedata');
+          for (const picture of pictures) {
+            const rid = xmlAttr(picture, 'id');
+            inner += await docxImageHtml(rid);
+          }
+        } else if (name === 'sym') {
+          const code = parseInt(xmlAttr(child, 'char') || '', 16);
+          if (code) inner += esc(String.fromCodePoint(code));
+        }
+      }
+      if (!inner) return '';
+      if (bold) inner = '<strong>' + inner + '</strong>';
+      if (italic) inner = '<em>' + inner + '</em>';
+      if (underline) inner = '<u>' + inner + '</u>';
+      return inner;
+    }
+
+    async function walkInline(node) {
+      let output = '';
+      for (const child of Array.from(node.childNodes || [])) {
+        if (child.nodeType === 3) {
+          output += esc(child.nodeValue || '');
+          continue;
+        }
+        if (child.nodeType !== 1) continue;
+        const name = child.localName;
+        if (name === 'r') {
+          output += await walkRun(child);
+        } else if (name === 'hyperlink') {
+          const rid = xmlAttr(child, 'id');
+          let inner = '';
+          for (const run of Array.from(child.children || [])) {
+            if (run.localName === 'r') inner += await walkRun(run);
+          }
+          const rel = ctx.rels[rid];
+          if (rel && rel.external && /^https?:/i.test(rel.target)) {
+            output += '<a href="' + esc(rel.target) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>';
+          } else {
+            output += inner;
+          }
+        } else if (name === 'ins' || name === 'smartTag' || name === 'sdt' || name === 'sdtContent' || name === 'fldSimple') {
+          output += await walkInline(child);
+        }
+      }
+      return output;
+    }
+
+    for (const block of Array.from(body.children || [])) {
+      const name = block.localName;
+      if (name === 'p') {
+        const pPr = xmlChild(block, 'pPr');
+        const styleNode = xmlChild(pPr, 'pStyle');
+        const style = (styleNode ? xmlAttr(styleNode, 'val') : '').toLowerCase();
+        const isList = Boolean(pPr && xmlChild(pPr, 'numPr'));
+        const inline = await walkInline(block);
+        if (!inline.replace(/<[^>]*>/g, '').trim() && !/<img/i.test(inline)) continue;
+        if (isList) {
+          if (listTag !== 'ul') {
+            closeList();
+            listTag = 'ul';
+            parts.push('<ul>');
+          }
+          parts.push('<li>' + inline + '</li>');
+        } else {
+          closeList();
+          let tag = 'p';
+          if (/^title$/.test(style) || /^heading1$/.test(style)) tag = 'h1';
+          else if (/^subtitle$/.test(style) || /^heading2$/.test(style)) tag = 'h2';
+          else if (/^heading3$/.test(style)) tag = 'h3';
+          else if (/^heading4$/.test(style)) tag = 'h4';
+          parts.push('<' + tag + '>' + inline + '</' + tag + '>');
+        }
+      } else if (name === 'tbl') {
+        closeList();
+        const rows = xmlAll(block, 'tr');
+        for (const row of rows) {
+          const cells = xmlAll(row, 'tc').map(function (cell) {
+            return xmlAll(cell, 't').map(function (t) { return t.textContent || ''; }).join(' ').trim();
+          }).filter(Boolean);
+          if (cells.length) parts.push('<p>' + esc(cells.join(' · ')) + '</p>');
+        }
+      }
+    }
+    closeList();
+
+    let title = fileNameTitle(file.name);
+    try {
+      const coreEntry = zip.file('docProps/core.xml');
+      if (coreEntry) {
+        const coreDoc = new DOMParser().parseFromString(await coreEntry.async('text'), 'application/xml');
+        const titleNode = xmlAll(coreDoc, 'title')[0];
+        const coreTitle = titleNode && String(titleNode.textContent || '').trim();
+        if (coreTitle) title = coreTitle;
+      }
+    } catch (error) {}
+
+    const safeHtml = sanitizeRichHtml(parts.join(''));
+    const textOnly = safeHtml.replace(/<[^>]*>/g, '').trim();
+    if (!textOnly && !ctx.images) throw new Error('esse .docx não tem texto nem imagens que eu consiga importar');
+
+    return {
+      title: title,
+      docHtml: safeHtml,
+      source: 'drive',
+      images: ctx.images,
+      missing: 0
+    };
+  }
+
+  function markdownInline(value) {
+    let text = esc(value);
+    text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+    text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    text = text.replace(/(^|[\s(])\*([^*]+)\*/g, '$1<em>$2</em>');
+    text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    return text;
+  }
+
+  function markdownToHtml(text) {
+    const lines = String(text || '').split(/\r?\n/);
+    const parts = [];
+    let listTag = null;
+    function closeList() {
+      if (listTag) {
+        parts.push('</' + listTag + '>');
+        listTag = null;
+      }
+    }
+    lines.forEach(function (line) {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        closeList();
+        return;
+      }
+      const heading = /^(#{1,4})\s+(.*)$/.exec(trimmed);
+      if (heading) {
+        closeList();
+        const level = Math.min(4, heading[1].length + 1);
+        parts.push('<h' + level + '>' + markdownInline(heading[2]) + '</h' + level + '>');
+        return;
+      }
+      if (/^>\s?/.test(trimmed)) {
+        closeList();
+        parts.push('<blockquote>' + markdownInline(trimmed.replace(/^>\s?/, '')) + '</blockquote>');
+        return;
+      }
+      const bullet = /^[-*+]\s+(.*)$/.exec(trimmed);
+      if (bullet) {
+        if (listTag !== 'ul') {
+          closeList();
+          listTag = 'ul';
+          parts.push('<ul>');
+        }
+        parts.push('<li>' + markdownInline(bullet[1]) + '</li>');
+        return;
+      }
+      const numbered = /^\d+\.\s+(.*)$/.exec(trimmed);
+      if (numbered) {
+        if (listTag !== 'ol') {
+          closeList();
+          listTag = 'ol';
+          parts.push('<ol>');
+        }
+        parts.push('<li>' + markdownInline(numbered[1]) + '</li>');
+        return;
+      }
+      closeList();
+      parts.push('<p>' + markdownInline(trimmed) + '</p>');
+    });
+    closeList();
+    return parts.join('');
+  }
+
+  function plainTextToHtml(text) {
+    const paragraphs = String(text || '').split(/\r?\n\s*\r?\n/);
+    return paragraphs.map(function (block) {
+      const lines = block.split(/\r?\n/).map(function (line) { return esc(line.trim()); }).filter(Boolean);
+      if (!lines.length) return '';
+      return '<p>' + lines.join('<br>') + '</p>';
+    }).join('');
+  }
+
+  async function importPlainFile(file) {
+    const text = await file.text();
+    const isMarkdown = /\.md$/i.test(file.name);
+    const html = isMarkdown ? markdownToHtml(text) : plainTextToHtml(text);
+    const safeHtml = sanitizeRichHtml(html);
+    const textOnly = safeHtml.replace(/<[^>]*>/g, '').trim();
+    if (!textOnly) throw new Error('esse arquivo está vazio');
+    return {
+      title: fileNameTitle(file.name),
+      docHtml: safeHtml,
+      source: 'file',
+      images: 0,
+      missing: 0
+    };
+  }
+
+  async function importZipFile(file) {
+    if (!window.JSZip) throw new Error('o leitor de zip não está disponível');
+    const zip = await JSZip.loadAsync(file);
+    const entries = Object.keys(zip.files).map(function (name) { return zip.files[name]; });
+    if (entries.length > MAX_ZIP_ENTRIES) {
+      throw new Error('esse zip tem arquivos demais para importar com segurança');
+    }
+    let uncompressed = 0;
+    entries.forEach(function (entry) {
+      const size = entry && entry._data && Number(entry._data.uncompressedSize);
+      if (size && isFinite(size)) uncompressed += size;
+    });
+    if (uncompressed > MAX_ZIP_UNCOMPRESSED) {
+      throw new Error('esse zip é grande demais para importar de uma vez');
+    }
+
+    const imageIndex = buildZipImageIndex(entries);
+    const htmlEntries = entries
+      .filter(function (entry) {
+        return entry && !entry.dir && /\.html?$/i.test(entry.name) && !/(^|\/)(__MACOSX|\.DS_Store)/i.test(entry.name);
+      })
+      .sort(function (a, b) {
+        const depthA = a.name.split('/').length;
+        const depthB = b.name.split('/').length;
+        if (depthA !== depthB) return depthA - depthB;
+        return a.name.localeCompare(b.name, 'pt-BR');
+      })
+      .slice(0, MAX_IMPORT_PAGES);
+
+    if (!htmlEntries.length) {
+      throw new Error('o zip não tem nenhuma página .html. exporte do notion como “HTML” ou do docs como “Página da Web”');
+    }
+
+    const results = [];
+    const errors = [];
+    for (const entry of htmlEntries) {
+      try {
+        const text = await entry.async('text');
+        const result = await importHtmlText(text, {
+          titleFallback: fileNameTitle(entry.name),
+          resolveImage: async function (src) {
+            const imageEntry = zipImageEntry(imageIndex, entry.name, src);
+            if (!imageEntry) return null;
+            return zipEntryBlob(imageEntry);
+          }
+        });
+        results.push(result);
+      } catch (error) {
+        errors.push((entry.name.split('/').pop() || entry.name) + ': ' + (error.message || 'falhou'));
+      }
+    }
+    return { results: results, errors: errors };
+  }
+
+  async function importSelectedFiles(files) {
+    const summary = { pages: [], images: 0, missing: 0, errors: [] };
+    const list = Array.from(files || []);
+    const htmlFiles = [];
+    const imageFiles = new Map();
+
+    list.forEach(function (file) {
+      if (!file) return;
+      if (IMAGE_EXT.test(file.name)) {
+        imageFiles.set(String(file.name).toLowerCase(), file);
+      }
+    });
+
+    function acceptResult(result, fallbackTitle) {
+      try {
+        const page = buildImportPage(result, fallbackTitle);
+        state.pages.push(page);
+        summary.pages.push(page);
+        summary.images += result.images || 0;
+        summary.missing += result.missing || 0;
+      } catch (error) {
+        summary.errors.push(error.message || 'falhou ao montar a página');
+      }
+    }
+
+    for (const file of list) {
+      const name = file.name || 'arquivo';
+      const size = Number(file.size) || 0;
+      if (size > MAX_IMPORT_FILE) {
+        summary.errors.push(name + ': arquivo grande demais (limite de 120 MB)');
+        continue;
+      }
+      if (/\/(__MACOSX|\.DS_Store)$/i.test(name)) continue;
+      if (/\.zip$/i.test(name)) {
+        try {
+          const zipResult = await importZipFile(file);
+          zipResult.results.forEach(function (result) { acceptResult(result); });
+          zipResult.errors.forEach(function (error) { summary.errors.push(error); });
+        } catch (error) {
+          summary.errors.push(name + ': ' + (error.message || 'não consegui abrir o zip'));
+        }
+      } else if (/\.docx$/i.test(name)) {
+        try {
+          acceptResult(await importDocx(file));
+        } catch (error) {
+          summary.errors.push(name + ': ' + (error.message || 'não consegui abrir o .docx'));
+        }
+      } else if (/\.html?$/i.test(name)) {
+        htmlFiles.push(file);
+      } else if (/\.(md|txt)$/i.test(name)) {
+        try {
+          acceptResult(await importPlainFile(file));
+        } catch (error) {
+          summary.errors.push(name + ': ' + (error.message || 'não consegui abrir o arquivo'));
+        }
+      } else if (!IMAGE_EXT.test(name)) {
+        summary.errors.push(name + ': formato não suportado');
+      }
+    }
+
+    for (const file of htmlFiles) {
+      try {
+        const text = await file.text();
+        const result = await importHtmlText(text, {
+          titleFallback: fileNameTitle(file.name),
+          resolveImage: async function (src) {
+            const clean = normalizeZipPath(src).toLowerCase();
+            const base = clean.split('/').pop();
+            return imageFiles.get(clean) || imageFiles.get(base) || null;
+          }
+        });
+        acceptResult(result);
+      } catch (error) {
+        summary.errors.push(file.name + ': ' + (error.message || 'não consegui abrir o html'));
+      }
+    }
+
+    return summary;
+  }
+
+  function setImportStatus(text, tone) {
+    ui.importStatus = text ? { text: text, tone: tone || '' } : null;
+    const el = root && root.querySelector('#scripts-import-status');
+    if (!el) return;
+    if (!text) {
+      el.hidden = true;
+      el.textContent = '';
+      el.className = 'scripts-import-status';
+      return;
+    }
+    el.hidden = false;
+    el.className = 'scripts-import-status' + (tone ? ' is-' + tone : '');
+    el.textContent = text;
+  }
+
+  function setImportBusy(busy) {
+    ui.importBusy = busy;
+    const modal = root && root.querySelector('.scripts-modal');
+    if (modal) modal.classList.toggle('is-busy', busy);
+    if (!root) return;
+    root.querySelectorAll('[data-import-lock]').forEach(function (button) {
+      button.disabled = busy;
+    });
+    const drop = root.querySelector('#scripts-dropzone');
+    if (drop) drop.classList.toggle('is-busy', busy);
+  }
+
+  async function handleImportFiles(files) {
+    if (ui.importBusy || !files || !files.length) return;
+    const list = Array.from(files);
+    const accepted = list.filter(function (file) { return ACCEPTED_IMPORT.test(file.name || '') || IMAGE_EXT.test(file.name || ''); });
+    if (!accepted.length) {
+      setImportStatus('formato não aceito. use zip, html, docx, md ou txt.', 'error');
+      return;
+    }
+    if (!accepted.some(function (file) { return !IMAGE_EXT.test(file.name || ''); })) {
+      setImportStatus('essas são só imagens. escolha também o .html da página (ou importe o zip exportado).', 'error');
+      return;
+    }
+    const total = accepted.reduce(function (sum, file) { return sum + (Number(file.size) || 0); }, 0);
+    if (total > MAX_IMPORT_TOTAL) {
+      setImportStatus('esses arquivos somam mais de 240 MB. importe um de cada vez.', 'error');
+      return;
+    }
+
+    setImportBusy(true);
+    setImportStatus('lendo ' + (accepted.length === 1 ? 'o arquivo' : accepted.length + ' arquivos') + '...', 'busy');
+    saveNow();
+
+    try {
+      const summary = await importSelectedFiles(accepted);
+      if (!summary.pages.length) {
+        const reason = summary.errors[0] || 'não encontrei texto nem imagens nesse arquivo';
+        throw new Error(reason);
+      }
+      state.activePageId = summary.pages[0].id;
+      ui.importOpen = false;
+      ui.importStatus = null;
+      ui.importBusy = false;
+      saveNow();
+      render();
+      const parts = [];
+      parts.push(summary.pages.length === 1 ? 'script importado!' : summary.pages.length + ' scripts importados!');
+      if (summary.images) parts.push(summary.images + (summary.images === 1 ? ' imagem mantida' : ' imagens mantidas'));
+      if (summary.missing) parts.push(summary.missing + (summary.missing === 1 ? ' imagem não encontrada' : ' imagens não encontradas'));
+      toast(parts.join(' · '));
+      if (summary.errors.length) {
+        setTimeout(function () {
+          toast(summary.errors.length + ' arquivo(s) ignorado(s). confira o formato e tente de novo');
+        }, 700);
+      }
+    } catch (error) {
+      ui.importBusy = false;
+      setImportBusy(false);
+      setImportStatus(error.message || 'não consegui importar esse arquivo', 'error');
+    }
+  }
+
+  function setAddMenu(open) {
+    ui.addMenuOpen = Boolean(open);
+    const menu = root && root.querySelector('#scripts-add-menu');
+    const trigger = root && root.querySelector('[data-sc-act="toggle-add-menu"]');
+    if (menu) menu.hidden = !ui.addMenuOpen;
+    if (trigger) trigger.setAttribute('aria-expanded', ui.addMenuOpen ? 'true' : 'false');
+  }
+
   function renderSidebar() {
-    const sidebar = root.querySelector('.scripts-sidebar');
+    const sidebar = root && root.querySelector('.scripts-sidebar');
     if (!sidebar) return;
     const q = state.query.trim().toLowerCase();
     const list = state.pages.filter(function (p) {
@@ -602,36 +1660,42 @@
       return (p.title || '').toLowerCase().includes(q) || (p.subtitle || '').toLowerCase().includes(q);
     });
 
-    sidebar.innerHTML = ''
-      + '<div class="scripts-side-head">'
-      + '  <span class="scripts-side-brand">scripts ‧ dr</span>'
-      + '  <button type="button" class="scripts-side-new" data-sc-act="new-page" title="nova página">＋ página</button>'
-      + '</div>'
-      + '<label class="scripts-side-search">'
-      + '  <input type="search" id="scripts-page-search" placeholder="filtrar páginas..." value="' + esc(state.query) + '">'
-      + '</label>'
-      + '<div class="scripts-page-list">'
-      + list.map(function (page) {
+    const items = list.length
+      ? list.map(function (page) {
           const isActive = page.id === state.activePageId;
+          const subtitle = String(page.subtitle || '').trim();
           return '<div class="scripts-page-item' + (isActive ? ' is-active' : '') + '" data-page-id="' + esc(page.id) + '">'
             + '  <button type="button" class="scripts-page-open" data-sc-act="open-page" data-page-id="' + esc(page.id) + '">'
             + '    <span class="scripts-page-ico">' + esc(page.icon || '🦢') + '</span>'
-            + '    <span class="scripts-page-name">' + esc(page.title || 'sem título') + '</span>'
+            + '    <span class="scripts-page-copy">'
+            + '      <span class="scripts-page-name">' + esc(page.title || 'sem título') + '</span>'
+            + '      <span class="scripts-page-sub">' + esc(subtitle || 'script vazio') + '</span>'
+            + '    </span>'
             + '  </button>'
             + '  <div class="scripts-page-actions">'
-            + '    <button type="button" class="scripts-mini-btn" data-sc-act="dup-page" data-page-id="' + esc(page.id) + '" title="duplicar">⧉</button>'
-            + '    <button type="button" class="scripts-mini-btn is-del" data-sc-act="del-page" data-page-id="' + esc(page.id) + '" title="apagar">✕</button>'
+            + '    <button type="button" class="scripts-mini-btn" data-sc-act="dup-page" data-page-id="' + esc(page.id) + '" title="duplicar script">⧉</button>'
+            + '    <button type="button" class="scripts-mini-btn is-del" data-sc-act="del-page" data-page-id="' + esc(page.id) + '" title="apagar script">✕</button>'
             + '  </div>'
             + '</div>';
         }).join('')
-      + '</div>';
-  }
+      : '<div class="scripts-side-empty">nenhum script com esse nome</div>';
 
-  function spotifyEmbedUrl(raw) {
-    const value = String(raw || '').trim();
-    const match = value.match(/^https?:\/\/(?:open\.)?spotify\.com\/(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)(?:[/?#]|$)/i);
-    if (!match) return '';
-    return 'https://open.spotify.com/embed/' + match[1].toLowerCase() + '/' + match[2];
+    sidebar.innerHTML = ''
+      + '<div class="scripts-side-head">'
+      + '  <div class="scripts-side-brand"><span>sleep my angel</span><strong>scripts</strong></div>'
+      + '  <button type="button" class="scripts-side-close" data-sc-act="toggle-side" title="fechar lista">✕</button>'
+      + '</div>'
+      + '<button type="button" class="scripts-new-btn" data-sc-act="new-page">＋ novo script</button>'
+      + '<label class="scripts-side-search">'
+      + '  <span aria-hidden="true">⌕</span>'
+      + '  <input type="search" id="scripts-page-search" placeholder="buscar no seu cantinho..." value="' + esc(state.query) + '">'
+      + '</label>'
+      + '<div class="scripts-side-label"><span>seus scripts</span><em>' + state.pages.length + '</em></div>'
+      + '<div class="scripts-page-list">' + items + '</div>'
+      + '<button type="button" class="scripts-side-import" data-sc-act="open-import">'
+      + '  <span class="scripts-side-import-ico">⇪</span>'
+      + '  <span><strong>importar</strong><small>do notion ou drive</small></span>'
+      + '</button>';
   }
 
   function cardHtml(card) {
@@ -642,8 +1706,8 @@
       return '<div class="sc-card sc-sticker-card" data-card-id="' + esc(card.id) + '" style="' + style + 'transform:rotate(' + rot + 'deg);">'
         + '  <img src="' + esc(card.src) + '" alt="adesivo" draggable="false">'
         + '  <div class="sc-sticker-tools">'
-        + '    <button type="button" data-card-act="rot-left" title="girar esquerda">↺</button>'
-        + '    <button type="button" data-card-act="rot-right" title="girar direita">↻</button>'
+        + '    <button type="button" data-card-act="rot-left" title="girar para a esquerda">↺</button>'
+        + '    <button type="button" data-card-act="rot-right" title="girar para a direita">↻</button>'
         + '    <button type="button" data-card-act="delete" title="remover">✕</button>'
         + '  </div>'
         + '  <span class="sc-resize-handle" data-resize="1" title="redimensionar"></span>'
@@ -680,7 +1744,7 @@
             return '<div class="sc-todo-row" data-todo-id="' + esc(it.id) + '">'
               + '  <input type="checkbox"' + (it.done ? ' checked' : '') + '>'
               + '  <input type="text" class="sc-todo-text' + (it.done ? ' is-done' : '') + '" value="' + esc(it.text || '') + '" placeholder="item...">'
-              + '  <button type="button" class="sc-todo-del" data-card-act="del-todo" title="remover">×</button>'
+              + '  <button type="button" class="sc-todo-del" data-card-act="del-todo" title="remover item">×</button>'
               + '</div>';
           }).join('')
         + '  </div>'
@@ -729,21 +1793,8 @@
     return '';
   }
 
-  function hydrateMediaElements() {
-    const els = root.querySelectorAll('.sc-media-el[data-media-id]');
-    els.forEach(function (el) {
-      const id = el.getAttribute('data-media-id');
-      if (!id) return;
-      getBlobUrl(id).then(function (url) {
-        if (url && el.isConnected && el.getAttribute('src') !== url) {
-          el.setAttribute('src', url);
-        }
-      });
-    });
-  }
-
   function renderBoard() {
-    const board = root.querySelector('#scripts-board');
+    const board = root && root.querySelector('#scripts-board');
     const page = activePage();
     if (!board || !page) return;
     const cards = Array.isArray(page.cards) ? page.cards : [];
@@ -755,18 +1806,18 @@
     if (cards.length === 0) {
       board.innerHTML = '<div class="sc-board-empty">'
         + '<span>✨</span>'
-        + '<strong>seu quadro estilo milanote está prontinho</strong>'
-        + '<p>adicione notas, listas, fotos, vídeos, áudios ou adesivos do little place — ou arraste e cole (Ctrl+V) direto aqui</p>'
+        + '<strong>seu quadro está prontinho</strong>'
+        + '<p>use <b>＋ adicionar</b> para criar notas, listas, fotos, vídeos, áudios e adesivos — ou arraste arquivos e cole com Ctrl+V</p>'
         + '</div>';
       return;
     }
 
     board.innerHTML = cards.map(cardHtml).join('');
-    hydrateMediaElements();
+    hydrateMedia(board);
   }
 
   function renderStickerDrawer() {
-    const drawer = root.querySelector('#scripts-sticker-drawer');
+    const drawer = root && root.querySelector('#scripts-sticker-drawer');
     if (!drawer) return;
     drawer.hidden = !stickerState.open;
     if (!stickerState.open) return;
@@ -785,9 +1836,9 @@
 
     drawer.innerHTML = ''
       + '<div class="sc-st-head">'
-      + '  <strong>adesivos do little place</strong>'
+      + '  <div class="sc-st-head-title"><strong>adesivos</strong><small>do little place</small></div>'
       + '  <input type="search" id="sc-st-search" placeholder="buscar adesivo..." value="' + esc(stickerState.query) + '">'
-      + '  <button type="button" class="sc-st-close" data-sc-act="close-stickers">✕</button>'
+      + '  <button type="button" class="sc-st-close" data-sc-act="close-stickers" title="fechar adesivos">✕</button>'
       + '</div>'
       + '<div class="sc-st-cats">' + tabsHtml + '</div>'
       + '<div class="sc-st-grid">'
@@ -803,82 +1854,218 @@
       + '</div>';
   }
 
+  async function loadStickers() {
+    if (stickerState.loaded || stickerState.loading) return;
+    stickerState.loading = true;
+    try {
+      let list = Array.isArray(window.SMA_STICKER_MANIFEST) ? window.SMA_STICKER_MANIFEST : null;
+      if (!list) {
+        const response = await fetch(STICKER_MANIFEST_URL);
+        const data = await response.json();
+        list = Array.isArray(data && data.stickers) ? data.stickers : [];
+      }
+      const categories = new Set(['all']);
+      stickerState.all = list.map(function (rel) {
+        const parts = String(rel).split('/');
+        const category = parts.length >= 4 ? parts[2] : 'random';
+        categories.add(category);
+        return {
+          path: String(rel),
+          category: category,
+          name: (parts[parts.length - 1] || '').replace(/\.[^.]+$/, '')
+        };
+      });
+      stickerState.categories = Array.from(categories);
+      stickerState.loaded = true;
+    } catch (error) {
+      toast('não consegui carregar os adesivos');
+    } finally {
+      stickerState.loading = false;
+      renderStickerDrawer();
+    }
+  }
+
+  function pageStats(page) {
+    const cards = Array.isArray(page && page.cards) ? page.cards : [];
+    const mediaCards = cards.filter(function (card) {
+      return card && (card.type === 'photo' || card.type === 'video' || card.type === 'audio' || card.type === 'spotify');
+    }).length;
+    const notes = cards.filter(function (card) { return card && (card.type === 'note' || card.type === 'todo'); }).length;
+    const docImages = collectDocMediaIds(page && page.docHtml).size;
+    return { cards: cards.length, media: mediaCards, notes: notes, images: docImages };
+  }
+
+  function renderDocPanel(page) {
+    const stats = pageStats(page);
+    return '<section class="scripts-doc-panel">'
+      + '  <div class="scripts-panel-head">'
+      + '    <div class="scripts-panel-title">'
+      + '      <span class="scripts-panel-ico">✍️</span>'
+      + '      <div><strong>texto</strong><small>escreva, cole do notion ou do docs</small></div>'
+      + '    </div>'
+      + '    <div class="scripts-doc-bar" role="toolbar" aria-label="formatação do texto">'
+      + '      <button type="button" data-doc-cmd="bold" title="negrito"><b>B</b></button>'
+      + '      <button type="button" data-doc-cmd="italic" title="itálico"><i>I</i></button>'
+      + '      <button type="button" data-doc-cmd="underline" title="sublinhado"><u>U</u></button>'
+      + '      <button type="button" data-doc-cmd="formatBlock" data-doc-val="H2" title="título">H2</button>'
+      + '      <button type="button" data-doc-cmd="insertUnorderedList" title="lista">• lista</button>'
+      + '      <button type="button" data-doc-cmd="formatBlock" data-doc-val="BLOCKQUOTE" title="citação">❝</button>'
+      + '      <button type="button" data-sc-act="add-doc-image" title="adicionar imagem ao texto">🖼 imagem</button>'
+      + '      <button type="button" class="scripts-doc-copy" data-sc-act="copy-doc" title="copiar o texto">copiar</button>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="scripts-doc-editor" id="scripts-doc-editor" contenteditable="true" spellcheck="true" data-placeholder="escreva ou cole seu script aqui...">' + displayDocHtml(page.docHtml || '') + '</div>'
+      + '  <div class="scripts-doc-foot">'
+      + '    <span id="scripts-doc-stats">' + stats.images + (stats.images === 1 ? ' imagem' : ' imagens') + '</span>'
+      + '    <span>ctrl+V mantém a formatação</span>'
+      + '  </div>'
+      + '</section>';
+  }
+
+  function renderBoardPanel(page) {
+    const stats = pageStats(page);
+    return '<section class="scripts-board-panel">'
+      + '  <div class="scripts-panel-head">'
+      + '    <div class="scripts-panel-title">'
+      + '      <span class="scripts-panel-ico">🧩</span>'
+      + '      <div><strong>quadro</strong><small>arraste os cartões para organizar</small></div>'
+      + '    </div>'
+      + '    <div class="scripts-board-actions">'
+      + '      <div class="scripts-add-wrap">'
+      + '        <button type="button" class="scripts-btn is-primary" data-sc-act="toggle-add-menu" aria-expanded="' + (ui.addMenuOpen ? 'true' : 'false') + '">＋ adicionar</button>'
+      + '        <div class="scripts-add-menu" id="scripts-add-menu" role="menu"' + (ui.addMenuOpen ? '' : ' hidden') + '>'
+      + '          <button type="button" role="menuitem" data-sc-act="add-note"><span>📝</span> nota</button>'
+      + '          <button type="button" role="menuitem" data-sc-act="add-todo"><span>☑️</span> checklist</button>'
+      + '          <button type="button" role="menuitem" data-sc-act="add-photo"><span>🖼️</span> foto</button>'
+      + '          <button type="button" role="menuitem" data-sc-act="add-video"><span>🎬</span> vídeo</button>'
+      + '          <button type="button" role="menuitem" data-sc-act="add-audio"><span>🎵</span> áudio</button>'
+      + '          <button type="button" role="menuitem" data-sc-act="add-spotify"><span>♫</span> spotify</button>'
+      + '          <button type="button" role="menuitem" data-sc-act="toggle-stickers"><span>🎀</span> adesivo</button>'
+      + '          <button type="button" role="menuitem" data-sc-act="paste"><span>📋</span> colar do clipboard</button>'
+      + '        </div>'
+      + '      </div>'
+      + '      <button type="button" class="scripts-icon-button" data-sc-act="toggle-stickers" title="adesivos">🎀</button>'
+      + '      <button type="button" class="scripts-icon-button" data-sc-act="paste" title="colar do clipboard">📋</button>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="scripts-sticker-drawer" id="scripts-sticker-drawer" hidden></div>'
+      + '  <div class="scripts-board-scroll">'
+      + '    <div class="scripts-board" id="scripts-board"></div>'
+      + '  </div>'
+      + '  <div class="scripts-board-foot"><span>' + stats.cards + (stats.cards === 1 ? ' cartão' : ' cartões') + '</span><span>clique no ⋮⋮ para arrastar</span></div>'
+      + '</section>';
+  }
+
+  function renderImportModal() {
+    const status = ui.importStatus;
+    return '<div class="scripts-modal"' + (ui.importOpen ? '' : ' hidden') + ' role="dialog" aria-modal="true" aria-labelledby="scripts-import-title">'
+      + '  <div class="scripts-modal-card">'
+      + '    <div class="scripts-modal-head">'
+      + '      <div><span class="scripts-eyebrow">importar</span><h2 id="scripts-import-title">traga um script de outro lugar</h2></div>'
+      + '      <button type="button" class="scripts-modal-close" data-sc-act="close-import" data-import-lock title="fechar" aria-label="fechar">✕</button>'
+      + '    </div>'
+      + '    <p class="scripts-modal-text">o texto e as imagens são mantidos. para vir tudo certinho, importe o arquivo exportado (não só o texto copiado).</p>'
+      + '    <div class="scripts-import-tips">'
+      + '      <div class="scripts-import-tip"><strong>notion</strong><span>⋯ → exportar → <b>HTML</b> e envie o <b>.zip</b></span></div>'
+      + '      <div class="scripts-import-tip"><strong>google docs</strong><span>arquivo → fazer download → <b>página da web (.zip)</b> ou <b>.docx</b></span></div>'
+      + '    </div>'
+      + '    <div class="scripts-dropzone" id="scripts-dropzone">'
+      + '      <input type="file" id="scripts-import-input" accept=".zip,.html,.htm,.docx,.md,.txt,image/*" multiple hidden>'
+      + '      <span class="scripts-dropzone-ico">⇪</span>'
+      + '      <strong>arraste o arquivo aqui</strong>'
+      + '      <small>zip, html, docx, md ou txt · até 120 MB</small>'
+      + '      <button type="button" class="scripts-btn is-primary" data-sc-act="pick-import-file" data-import-lock>escolher arquivo</button>'
+      + '    </div>'
+      + '    <div class="scripts-import-status' + (status ? ' is-' + status.tone : '') + '" id="scripts-import-status"' + (status ? '' : ' hidden') + '>' + esc(status ? status.text : '') + '</div>'
+      + '    <div class="scripts-modal-actions">'
+      + '      <button type="button" class="scripts-btn" data-sc-act="close-import" data-import-lock>cancelar</button>'
+      + '      <button type="button" class="scripts-btn" data-sc-act="paste-import">colar do notion/drive</button>'
+      + '    </div>'
+      + '    <p class="scripts-modal-hint">dica: no notion você também pode selecionar tudo, copiar e colar direto no texto — imagens coladas são baixadas quando o site permite.</p>'
+      + '  </div>'
+      + '</div>';
+  }
+
   function render() {
     if (!root) return;
     const page = activePage();
     if (!page) return;
-    const mode = page.mode || 'misto';
+    const mode = pageViewMode(page);
+    const stats = pageStats(page);
     document.body.classList.toggle('scripts-focus-mode', Boolean(state.focusMode));
 
     root.innerHTML = ''
       + '<div class="scripts-shell' + (state.sidebarOpen ? '' : ' is-side-closed') + '">'
+      + '  <button type="button" class="scripts-side-scrim" data-sc-act="toggle-side" aria-label="fechar lista de scripts"></button>'
       + '  <aside class="scripts-sidebar"></aside>'
       + '  <div class="scripts-workspace">'
       + '    <div class="scripts-topbar">'
       + '      <div class="scripts-topbar-left">'
-      + '        <button type="button" class="scripts-pill-btn" data-sc-act="toggle-side" title="mostrar/esconder páginas">☰ páginas</button>'
-      + '        <span class="scripts-breadcrumb">' + esc(page.icon || '🦢') + ' ' + esc(page.title || 'script') + '</span>'
+      + '        <button type="button" class="scripts-icon-button" data-sc-act="toggle-side" title="mostrar/esconder scripts">☰</button>'
+      + '        <div class="scripts-crumb"><span>scripts</span><em>/</em><strong>' + esc(page.title || 'script') + '</strong></div>'
       + '      </div>'
       + '      <div class="scripts-topbar-actions">'
-      + '        <div class="scripts-mode-group" role="tablist" aria-label="modo de visualização">'
-      + '          <button type="button" class="scripts-mode-btn' + (mode === 'misto' ? ' is-active' : '') + '" data-sc-mode="misto">misto</button>'
-      + '          <button type="button" class="scripts-mode-btn' + (mode === 'quadro' ? ' is-active' : '') + '" data-sc-mode="quadro">quadro</button>'
-      + '          <button type="button" class="scripts-mode-btn' + (mode === 'pagina' ? ' is-active' : '') + '" data-sc-mode="pagina">página</button>'
-      + '        </div>'
-      + '        <button type="button" class="scripts-pill-btn scripts-focus-btn" data-sc-act="toggle-focus" aria-pressed="' + (state.focusMode ? 'true' : 'false') + '" title="esconder o cabeçalho e ampliar o script">' + (state.focusMode ? '↙ sair da tela ampliada' : '⛶ aumentar tela') + '</button>'
+      + '        <button type="button" class="scripts-btn" data-sc-act="open-import">⇪ importar</button>'
+      + '        <button type="button" class="scripts-btn" data-sc-act="copy-doc">⧉ copiar texto</button>'
+      + '        <button type="button" class="scripts-btn scripts-focus-btn" data-sc-act="toggle-focus" aria-pressed="' + (state.focusMode ? 'true' : 'false') + '" title="' + (state.focusMode ? 'voltar à visualização normal' : 'esconder o cabeçalho e ampliar o script') + '">'
+      + '          <span>' + (state.focusMode ? '↙' : '⛶') + '</span><span data-focus-label>' + (state.focusMode ? 'sair' : 'ampliar') + '</span>'
+      + '        </button>'
       + '      </div>'
       + '    </div>'
       + '    <div class="scripts-page-scroll">'
-      + '      <header class="scripts-notion-head">'
+      + '      <header class="scripts-page-head">'
       + '        <button type="button" class="scripts-icon-btn" data-sc-act="cycle-icon" title="trocar ícone">' + esc(page.icon || '🦢') + '</button>'
       + '        <div class="scripts-notion-titles">'
       + '          <input type="text" class="scripts-title-input" id="scripts-title-input" value="' + esc(page.title || '') + '" placeholder="título do seu script...">'
-      + '          <input type="text" class="scripts-sub-input" id="scripts-sub-input" value="' + esc(page.subtitle || '') + '" placeholder="adicione um subtítulo ou intenção...">'
+      + '          <input type="text" class="scripts-sub-input" id="scripts-sub-input" value="' + esc(page.subtitle || '') + '" placeholder="uma intenção, um subtítulo...">'
+      + '        </div>'
+      + '        <div class="scripts-page-meta">'
+      + '          <span class="scripts-meta-chip">' + stats.cards + (stats.cards === 1 ? ' cartão' : ' cartões') + '</span>'
+      + '          <span class="scripts-meta-chip">' + stats.images + (stats.images === 1 ? ' imagem' : ' imagens') + '</span>'
       + '        </div>'
       + '      </header>'
-      + (mode !== 'quadro'
-          ? '      <section class="scripts-doc-wrap">'
-            + '        <div class="scripts-doc-bar">'
-            + '          <button type="button" data-doc-cmd="bold" title="negrito"><b>B</b></button>'
-            + '          <button type="button" data-doc-cmd="italic" title="itálico"><i>I</i></button>'
-            + '          <button type="button" data-doc-cmd="formatBlock" data-doc-val="H2" title="título">H2</button>'
-            + '          <button type="button" data-doc-cmd="insertUnorderedList" title="lista">• lista</button>'
-            + '          <button type="button" data-doc-cmd="formatBlock" data-doc-val="BLOCKQUOTE" title="citação">❝ citação</button>'
-            + '          <button type="button" class="scripts-doc-copy" data-sc-act="copy-doc">copiar texto</button>'
-            + '        </div>'
-            + '        <div class="scripts-doc-editor" id="scripts-doc-editor" contenteditable="true" data-placeholder="escreva ou cole seu script estilo notion aqui...">' + sanitizeRichHtml(page.docHtml || '') + '</div>'
-            + '      </section>'
-          : '')
-      + (mode !== 'pagina'
-          ? '      <section class="scripts-board-wrap">'
-            + '        <div class="scripts-dock">'
-            + '          <button type="button" class="scripts-dock-btn" data-sc-act="add-note">＋ nota</button>'
-            + '          <button type="button" class="scripts-dock-btn" data-sc-act="add-todo">☑ lista</button>'
-            + '          <button type="button" class="scripts-dock-btn" data-sc-act="add-photo">🖼️ foto</button>'
-            + '          <button type="button" class="scripts-dock-btn" data-sc-act="add-video">🎬 vídeo</button>'
-            + '          <button type="button" class="scripts-dock-btn" data-sc-act="add-audio">🎵 áudio</button>'
-            + '          <button type="button" class="scripts-dock-btn" data-sc-act="add-spotify">♫ Spotify</button>'
-            + '          <button type="button" class="scripts-dock-btn is-accent" data-sc-act="toggle-stickers">🎀 adesivos</button>'
-            + '          <button type="button" class="scripts-dock-btn" data-sc-act="paste">📋 colar</button>'
-            + '        </div>'
-            + '        <div class="scripts-sticker-drawer" id="scripts-sticker-drawer" hidden></div>'
-            + '        <div class="scripts-board" id="scripts-board"></div>'
-            + '      </section>'
-          : '')
+      + '      <div class="scripts-viewbar">'
+      + '        <div class="scripts-mode-group" role="tablist" aria-label="como ver o script">'
+      + '          <button type="button" role="tab" aria-selected="' + (mode === 'texto' ? 'true' : 'false') + '" class="scripts-mode-btn' + (mode === 'texto' ? ' is-active' : '') + '" data-sc-mode="texto" title="só o texto">📝 texto</button>'
+      + '          <button type="button" role="tab" aria-selected="' + (mode === 'lado' ? 'true' : 'false') + '" class="scripts-mode-btn' + (mode === 'lado' ? ' is-active' : '') + '" data-sc-mode="lado" title="texto e quadro juntos">◫ lado a lado</button>'
+      + '          <button type="button" role="tab" aria-selected="' + (mode === 'quadro' ? 'true' : 'false') + '" class="scripts-mode-btn' + (mode === 'quadro' ? ' is-active' : '') + '" data-sc-mode="quadro" title="só o quadro">🧩 quadro</button>'
+      + '        </div>'
+      + '        <span class="scripts-view-hint">' + (mode === 'texto' ? 'um espaço limpo para escrever' : mode === 'quadro' ? 'notas e referências visuais' : 'texto de um lado, quadro do outro') + '</span>'
+      + '      </div>'
+      + '      <div class="scripts-content is-' + mode + '">'
+      + (mode !== 'quadro' ? renderDocPanel(page) : '')
+      + (mode !== 'texto' ? renderBoardPanel(page) : '')
+      + '      </div>'
       + '    </div>'
       + '  </div>'
       + '  <input type="file" id="scripts-photo-input" accept="image/*" multiple hidden>'
       + '  <input type="file" id="scripts-video-input" accept="video/*" multiple hidden>'
       + '  <input type="file" id="scripts-audio-input" accept="audio/*" multiple hidden>'
-      + '</div>';
+      + '  <input type="file" id="scripts-doc-image-input" accept="image/*" multiple hidden>'
+      + '</div>'
+      + renderImportModal();
 
     renderSidebar();
     renderBoard();
     renderStickerDrawer();
+    hydrateMedia(root.querySelector('#scripts-doc-editor'));
+    updateDocStats();
+  }
+
+  function updateDocStats() {
+    const editor = root && root.querySelector('#scripts-doc-editor');
+    const statsEl = root && root.querySelector('#scripts-doc-stats');
+    if (!editor || !statsEl) return;
+    const text = String(editor.innerText || '').replace(/\u00a0/g, ' ').trim();
+    const words = text ? text.split(/\s+/).length : 0;
+    const images = editor.querySelectorAll('img').length;
+    const parts = [words + (words === 1 ? ' palavra' : ' palavras')];
+    if (images) parts.push(images + (images === 1 ? ' imagem' : ' imagens'));
+    statsEl.textContent = parts.join(' · ');
   }
 
   function startPointerSession(event) {
-    const board = root.querySelector('#scripts-board');
+    const board = root && root.querySelector('#scripts-board');
     if (!board) return;
     const cardEl = event.target.closest('[data-card-id]');
     if (!cardEl) return;
@@ -936,15 +2123,30 @@
     dragSession.el.classList.remove('is-dragging');
     dragSession = null;
     saveNow();
+    renderBoard();
   }
 
   function bindEvents() {
     root.addEventListener('click', function (event) {
       const page = activePage();
 
+      const modalEl = event.target.closest && event.target.closest('.scripts-modal');
+      if (modalEl && event.target === modalEl && ui.importOpen) {
+        if (!ui.importBusy) {
+          ui.importOpen = false;
+          ui.importStatus = null;
+          render();
+        }
+        return;
+      }
+
+      if (ui.addMenuOpen && !event.target.closest('.scripts-add-wrap')) {
+        setAddMenu(false);
+      }
+
       const modeBtn = event.target.closest('[data-sc-mode]');
       if (modeBtn && page) {
-        page.mode = modeBtn.getAttribute('data-sc-mode');
+        page.mode = pageViewMode({ mode: modeBtn.getAttribute('data-sc-mode') });
         saveNow();
         render();
         return;
@@ -960,6 +2162,7 @@
             page.docHtml = sanitizeRichHtml(editor.innerHTML);
             persist();
           }
+          updateDocStats();
         }
         return;
       }
@@ -1034,9 +2237,12 @@
       const act = actEl.getAttribute('data-sc-act');
       const pid = actEl.getAttribute('data-page-id');
 
-      if (act === 'new-page') addPage();
-      else if (act === 'open-page' && pid) {
+      if (act === 'new-page') {
+        state.sidebarOpen = window.innerWidth > 820;
+        addPage(null, false);
+      } else if (act === 'open-page' && pid) {
         state.activePageId = pid;
+        if (window.innerWidth <= 820) state.sidebarOpen = false;
         saveNow();
         render();
       } else if (act === 'dup-page' && pid) duplicatePage(pid);
@@ -1049,8 +2255,9 @@
       } else if (act === 'toggle-focus') {
         state.focusMode = !state.focusMode;
         document.body.classList.toggle('scripts-focus-mode', state.focusMode);
+        const label = root.querySelector('[data-focus-label]');
+        if (label) label.textContent = state.focusMode ? 'sair' : 'ampliar';
         actEl.setAttribute('aria-pressed', state.focusMode ? 'true' : 'false');
-        actEl.textContent = state.focusMode ? '↙ sair da tela ampliada' : '⛶ aumentar tela';
         actEl.title = state.focusMode ? 'voltar à visualização normal' : 'esconder o cabeçalho e ampliar o script';
       } else if (act === 'cycle-icon' && page) {
         const idx = PAGE_ICONS.indexOf(page.icon || '🦢');
@@ -1060,9 +2267,13 @@
       } else if (act === 'copy-doc') {
         const editor = root.querySelector('#scripts-doc-editor');
         copyText(editor ? editor.innerText : '', 'texto do script copiado');
+      } else if (act === 'toggle-add-menu') {
+        setAddMenu(!ui.addMenuOpen);
       } else if (act === 'add-note') {
+        setAddMenu(false);
         addCardToActive({ type: 'note', title: '', body: '', w: 250, h: 175 });
       } else if (act === 'add-todo') {
+        setAddMenu(false);
         addCardToActive({
           type: 'todo',
           title: 'checklist',
@@ -1071,12 +2282,18 @@
           h: 185
         });
       } else if (act === 'add-photo') {
+        setAddMenu(false);
         root.querySelector('#scripts-photo-input')?.click();
       } else if (act === 'add-video') {
+        setAddMenu(false);
         root.querySelector('#scripts-video-input')?.click();
       } else if (act === 'add-audio') {
+        setAddMenu(false);
         root.querySelector('#scripts-audio-input')?.click();
+      } else if (act === 'add-doc-image') {
+        root.querySelector('#scripts-doc-image-input')?.click();
       } else if (act === 'add-spotify') {
+        setAddMenu(false);
         const link = window.prompt('cole o link de uma música, álbum ou playlist do Spotify:');
         if (link !== null) {
           const embedUrl = spotifyEmbedUrl(link);
@@ -1093,6 +2310,7 @@
           }
         }
       } else if (act === 'toggle-stickers') {
+        setAddMenu(false);
         stickerState.open = !stickerState.open;
         renderStickerDrawer();
         if (stickerState.open && !stickerState.loaded) loadStickers();
@@ -1100,7 +2318,35 @@
         stickerState.open = false;
         renderStickerDrawer();
       } else if (act === 'paste') {
+        setAddMenu(false);
         pasteFromClipboard();
+      } else if (act === 'open-import') {
+        saveNow();
+        ui.importOpen = true;
+        ui.importStatus = null;
+        state.sidebarOpen = window.innerWidth > 820 ? state.sidebarOpen : false;
+        render();
+      } else if (act === 'close-import') {
+        if (ui.importBusy) return;
+        ui.importOpen = false;
+        ui.importStatus = null;
+        render();
+      } else if (act === 'pick-import-file') {
+        if (ui.importBusy) return;
+        root.querySelector('#scripts-import-input')?.click();
+      } else if (act === 'paste-import') {
+        if (ui.importBusy) return;
+        ui.importOpen = false;
+        ui.importStatus = null;
+        state.sidebarOpen = window.innerWidth > 820 ? state.sidebarOpen : false;
+        addPage({
+          title: 'script colado',
+          subtitle: 'cole aqui o conteúdo copiado do notion ou do drive',
+          mode: 'texto'
+        }, true);
+        setTimeout(function () {
+          toast('agora cole com Ctrl+V dentro do texto');
+        }, 300);
       }
     });
 
@@ -1131,8 +2377,8 @@
       if (!page) return;
       if (target.id === 'scripts-title-input') {
         page.title = target.value;
-        const crumb = root.querySelector('.scripts-breadcrumb');
-        if (crumb) crumb.textContent = (page.icon || '🦢') + ' ' + (page.title || 'script');
+        const crumb = root.querySelector('.scripts-crumb strong');
+        if (crumb) crumb.textContent = page.title || 'script';
         const sideTitle = root.querySelector('.scripts-page-item.is-active .scripts-page-name');
         if (sideTitle) sideTitle.textContent = page.title || 'sem título';
         persist();
@@ -1140,12 +2386,15 @@
       }
       if (target.id === 'scripts-sub-input') {
         page.subtitle = target.value;
+        const sideSub = root.querySelector('.scripts-page-item.is-active .scripts-page-sub');
+        if (sideSub) sideSub.textContent = page.subtitle || 'script vazio';
         persist();
         return;
       }
       if (target.id === 'scripts-doc-editor') {
         page.docHtml = sanitizeRichHtml(target.innerHTML);
         persist();
+        updateDocStats();
         return;
       }
 
@@ -1180,6 +2429,17 @@
         target.value = '';
         return;
       }
+      if (target.id === 'scripts-doc-image-input' && target.files.length) {
+        addDocImages(target.files);
+        target.value = '';
+        return;
+      }
+      if (target.id === 'scripts-import-input' && target.files.length) {
+        const files = Array.from(target.files);
+        target.value = '';
+        handleImportFiles(files);
+        return;
+      }
       if (target.type === 'checkbox') {
         const page = activePage();
         const cardEl = target.closest('[data-card-id]');
@@ -1200,12 +2460,34 @@
     window.addEventListener('pointerup', endPointerSession);
 
     root.addEventListener('dragover', function (event) {
+      const modal = event.target.closest('.scripts-modal');
+      if (modal) {
+        event.preventDefault();
+        modal.classList.add('is-dragging-file');
+        return;
+      }
       if (event.target.closest('#scripts-board')) {
         event.preventDefault();
       }
     });
 
+    root.addEventListener('dragleave', function (event) {
+      const modal = event.target.closest('.scripts-modal');
+      if (modal && !modal.contains(event.relatedTarget)) {
+        modal.classList.remove('is-dragging-file');
+      }
+    });
+
     root.addEventListener('drop', function (event) {
+      const modal = event.target.closest('.scripts-modal');
+      if (modal) {
+        event.preventDefault();
+        modal.classList.remove('is-dragging-file');
+        if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length) {
+          handleImportFiles(event.dataTransfer.files);
+        }
+        return;
+      }
       const board = event.target.closest('#scripts-board');
       if (!board || !event.dataTransfer || !event.dataTransfer.files || !event.dataTransfer.files.length) return;
       event.preventDefault();
@@ -1217,13 +2499,16 @@
     });
 
     document.addEventListener('paste', function (event) {
-      const activeEditor = document.activeElement;
-      if (activeEditor && activeEditor.id === 'scripts-doc-editor') {
+      const activeEditor = document.activeElement && document.activeElement.closest
+        ? document.activeElement.closest('#scripts-doc-editor')
+        : null;
+      if (activeEditor) {
         insertSafeEditorPaste(event, activeEditor);
         return;
       }
       const pane = document.getElementById('tab-scripts');
       if (!pane || !pane.classList.contains('active')) return;
+      if (ui.importOpen) return;
       const activeEl = document.activeElement;
       const inEditable = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable);
       const items = event.clipboardData && event.clipboardData.items ? Array.from(event.clipboardData.items) : [];
@@ -1250,6 +2535,42 @@
           });
           toast('texto colado como nota');
         }
+      }
+    });
+
+    document.addEventListener('click', function (event) {
+      const tabBtn = event.target.closest && event.target.closest('.nav-tab-btn');
+      if (!tabBtn) return;
+      if (tabBtn.getAttribute('data-tab') === 'tab-scripts') return;
+      if (!state.focusMode && !ui.importOpen) return;
+      state.focusMode = false;
+      ui.importOpen = false;
+      ui.importStatus = null;
+      render();
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') return;
+      const pane = document.getElementById('tab-scripts');
+      if (!pane || !pane.classList.contains('active')) return;
+      if (ui.importOpen && !ui.importBusy) {
+        ui.importOpen = false;
+        ui.importStatus = null;
+        render();
+        return;
+      }
+      if (ui.addMenuOpen) {
+        setAddMenu(false);
+        return;
+      }
+      if (stickerState.open) {
+        stickerState.open = false;
+        renderStickerDrawer();
+        return;
+      }
+      if (state.focusMode) {
+        state.focusMode = false;
+        render();
       }
     });
   }
