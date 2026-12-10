@@ -163,16 +163,9 @@ jobs:
         id: version
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
-      - name: Bundle cookbook photos locally
+      - name: Check cookbook photos bundled
         run: |
           set -euo pipefail
-          mkdir -p assets/recips
-          curl -fL --retry 4 --retry-all-errors --retry-delay 2 "https://platefullyjoy.com/assets/images/1773612260634-aj12p46z.webp" -o assets/recips/cheesecake_morango.webp
-          curl -fL --retry 4 --retry-all-errors --retry-delay 2 "https://imagens.ne10.uol.com.br/veiculos/_midias/jpg/2023/07/19/strawberry_pudding_2023_05_23_16_08_18_utc-23553365.jpg" -o assets/recips/pudim_morango.jpg
-          curl -fL --retry 4 --retry-all-errors --retry-delay 2 "https://snapcalorie-webflow-website.s3.us-east-2.amazonaws.com/media/food_pics_v2/medium/mini_pizza.jpg" -o assets/recips/mini_pizza.jpg
-          curl -fL --retry 4 --retry-all-errors --retry-delay 2 "https://cupofyum.com/uploads/images/000/056/247/56247-pavlova-9a031f2ee8c2ebf9d6d4f38c477c140f.jpg" -o assets/recips/mini_pavlova.jpg
-          curl -fL --retry 4 --retry-all-errors --retry-delay 2 "https://assets.usfoods.com/Product/Image/90037075/6df6899cc94efbf2777e874566adb344.jpg" -o assets/recips/leite_morango.jpg
-          curl -fL --retry 4 --retry-all-errors --retry-delay 2 "https://recipyx.app/images/recipes/pao-de-queijo.webp" -o assets/recips/pao_de_queijo.webp
           for image in assets/recips/cheesecake_morango.webp assets/recips/pudim_morango.jpg assets/recips/mini_pizza.jpg assets/recips/mini_pavlova.jpg assets/recips/leite_morango.jpg assets/recips/pao_de_queijo.webp; do
             test -s "$image"
             mime="$(file --mime-type -b "$image")"
