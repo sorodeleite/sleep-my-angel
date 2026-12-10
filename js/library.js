@@ -157,7 +157,7 @@
             cover: '',
             trackIds: Array.isArray(playlist.trackIds) ? playlist.trackIds.map(String) : [],
             youtubePlaylistId: String(playlist.youtubePlaylistId || ''),
-            youtubeItems: Array.isArray(playlist.youtubeItems) ? playlist.youtubeItems.filter((item) => item && item.videoId).map((item) => ({ title: String(item.title || 'vídeo'), videoId: String(item.videoId), author: String(item.author || ''), offlineAudioId: String(item.offlineAudioId || ''), fileUrl: '' })) : []
+            youtubeItems: Array.isArray(playlist.youtubeItems) ? playlist.youtubeItems.filter((item) => item && item.videoId).map((item) => ({ title: String(item.title || 'vídeo'), videoId: String(item.videoId), author: String(item.author || ''), offlineAudioId: String(item.offlineAudioId || ''), fileName: String(item.fileName || ''), fileUrl: '' })) : []
           };
         });
     }
@@ -1178,6 +1178,7 @@
       button.disabled = true;
       button.textContent = 'Preparando…';
       let audioId = '';
+      let stage = 'preparando o download';
       const previousId = item.offlineAudioId || '';
       const previousFileUrl = item.fileUrl || '';
       const previousFileName = item.fileName || '';
@@ -1188,6 +1189,7 @@
           throw new Error('o mecanismo nativo de download não está disponível nesta build');
         }
         button.textContent = 'Extraindo áudio no aparelho…';
+        stage = 'baixando no aparelho';
         const nativeResult = await nativeDownloader.download({ videoId: item.videoId });
         if (!nativeResult || !nativeResult.path) {
           throw new Error('o mecanismo nativo não retornou o arquivo baixado');
@@ -1196,6 +1198,7 @@
           throw new Error('não consegui abrir o arquivo salvo no armazenamento do aparelho');
         }
         button.textContent = 'Salvando na biblioteca…';
+        stage = 'lendo o arquivo salvo';
         const localUrl = window.Capacitor.convertFileSrc(nativeResult.path);
         const response = await fetch(localUrl);
         if (!response.ok) throw new Error('não consegui ler o áudio salvo no aparelho (' + response.status + ')');
@@ -1206,20 +1209,20 @@
         const safeTitle = String(item.title || 'audio').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 90) || 'audio';
         const file = new File([blob], safeTitle + '.' + extension, { type: mimeType });
         const totalBytes = blob.size;
-                audioId = await SMA.audioStore.put(file);
+        stage = 'salvando na biblioteca';
+        audioId = await SMA.audioStore.put(file);
         const record = await SMA.audioStore.get(audioId);
         if (!record || !record.blob || record.size !== totalBytes) throw new Error('não foi possível confirmar o áudio salvo no aparelho');
         item.offlineAudioId = audioId;
         item.fileUrl = SMA.audioStore.url(audioId, record.blob);
         item.fileName = record.name || file.name;
+        stage = 'salvando a playlist';
         if (!this.persistPlaylists()) throw new Error('não consegui salvar a playlist no aparelho');
         if (previousId && previousId !== audioId) await SMA.audioStore.remove(previousId);
         item.downloading = false;
         this.render();
         SMA.toast('áudio baixado e salvo para ouvir offline ♡');
       } catch (error) {
-        this.youtubeClientPromise = null;
-        this.youtubeModulePromise = null;
         item.offlineAudioId = previousId;
         item.fileUrl = previousFileUrl;
         item.fileName = previousFileName;
@@ -1227,8 +1230,8 @@
         item.downloading = false;
         button.disabled = false;
         button.textContent = previousFileUrl ? 'Ouvir offline' : 'Tentar baixar novamente';
-        console.warn('[YouTube audio download]', error);
-        SMA.toast('não consegui baixar este áudio: ' + (error && error.message ? error.message : 'falha de conexão'), 'error');
+        console.warn('[YouTube audio download]', stage, error);
+        SMA.toast('não consegui baixar este áudio (' + stage + '): ' + (error && error.message ? error.message : 'falha de conexão'), 'error');
       }
     }
 
@@ -1458,7 +1461,7 @@
         coverMediaId: playlist.coverMediaId || '',
         trackIds: playlist.trackIds,
         youtubePlaylistId: playlist.youtubePlaylistId || '',
-        youtubeItems: (playlist.youtubeItems || []).map((item) => ({ title: item.title, videoId: item.videoId, author: item.author || '', offlineAudioId: item.offlineAudioId || '' }))
+        youtubeItems: (playlist.youtubeItems || []).map((item) => ({ title: item.title, videoId: item.videoId, author: item.author || '', offlineAudioId: item.offlineAudioId || '', fileName: item.fileName || '' }))
       }));
       return SMA.writeJSON('custom_playlists', saved);
     }

@@ -20,7 +20,8 @@ import java.util.concurrent.Executors;
 public class YoutubeAudioPlugin extends Plugin {
     private static final String TAG = "YoutubeAudioPlugin";
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private volatile boolean initialized = false;
+    private volatile boolean engineReady = false;
+    private volatile boolean updateDone = false;
 
     @PluginMethod
     public void download(PluginCall call) {
@@ -45,16 +46,24 @@ public class YoutubeAudioPlugin extends Plugin {
             }
 
             try {
-                if (!initialized) {
+                if (!engineReady) {
                     YoutubeDL.getInstance().init(getContext());
                     FFmpeg.getInstance().init(getContext());
-                    try {
-                        YoutubeDL.getInstance().updateYoutubeDL(getContext(), YoutubeDL.UpdateChannel._NIGHTLY);
-                    } catch (Exception updateError) {
-                        Log.w(TAG, "yt-dlp nightly update failed; using bundled version", updateError);
-                    }
-                    initialized = true;
+                    engineReady = true;
                 }
+                if (!updateDone) {
+                    try {
+                        YoutubeDL.UpdateStatus status = YoutubeDL.getInstance()
+                            .updateYoutubeDL(getContext(), YoutubeDL.UpdateChannel._NIGHTLY);
+                        updateDone = true;
+                        Log.i(TAG, "yt-dlp pronto (" + status + "), versão " + safe(YoutubeDL.getInstance().version(getContext())));
+                    } catch (Exception updateError) {
+                        // Se a atualização falhar (rede, limite do GitHub), tentamos de novo
+                        // no próximo download e usamos o yt-dlp embutido nesta build.
+                        Log.w(TAG, "atualização do yt-dlp falhou; vou tentar de novo no próximo download", updateError);
+                    }
+                }
+
                 String outputTemplate = new File(outputDir, "%(id)s.%(ext)s").getAbsolutePath();
                 YoutubeDLRequest request = new YoutubeDLRequest("https://www.youtube.com/watch?v=" + videoId);
                 request.addOption("--no-playlist");
@@ -88,6 +97,7 @@ public class YoutubeAudioPlugin extends Plugin {
                 result.put("name", audioFile.getName());
                 result.put("size", audioFile.length());
                 result.put("mimeType", audioFile.getName().endsWith(".m4a") ? "audio/mp4" : "audio/webm");
+                result.put("engineVersion", safe(YoutubeDL.getInstance().version(getContext())));
                 call.resolve(result);
             } catch (Exception error) {
                 Log.e(TAG, "Falha ao baixar áudio " + videoId, error);
@@ -97,6 +107,10 @@ public class YoutubeAudioPlugin extends Plugin {
                     : message);
             }
         });
+    }
+
+    private static String safe(String value) {
+        return value == null ? "" : value;
     }
 
     @Override

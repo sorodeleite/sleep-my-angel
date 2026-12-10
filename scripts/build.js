@@ -44,25 +44,6 @@ async function ensureEmojiFont() {
 }
 
 
-async function ensureYoutubeBundle() {
-  const destination = path.join(root, 'assets', 'vendor', 'youtubei-browser.js');
-  if (fs.existsSync(destination)) {
-    const existing = fs.readFileSync(destination, 'utf8');
-    if (existing.length > 100000 && existing.includes('Innertube')) return;
-    throw new Error('o módulo local do YouTube está incompleto; remova assets/vendor/youtubei-browser.js e tente novamente');
-  }
-  const source = 'https://cdn.jsdelivr.net/npm/youtubei.js@18.3.0/bundle/browser.js';
-  const response = await fetch(source);
-  if (!response.ok) throw new Error('não consegui preparar o módulo local do YouTube (HTTP ' + response.status + ')');
-  const bundle = await response.text();
-  if (bundle.length < 100000 || !bundle.includes('Innertube')) {
-    throw new Error('o módulo do YouTube recebido não corresponde ao bundle de navegador esperado');
-  }
-  fs.mkdirSync(path.dirname(destination), { recursive: true });
-  fs.writeFileSync(destination, bundle);
-  console.log('módulo de áudio do YouTube preparado localmente (' + Math.round(bundle.length / 1024) + ' KB)');
-}
-
 function copyFile(name, destination) {
   const source = path.join(root, name);
   if (!fs.existsSync(source)) {
@@ -114,7 +95,6 @@ function copyAppAudio(destination) {
 
 (async function () {
   await ensureEmojiFont();
-  await ensureYoutubeBundle();
   generateAudioManifest({ quiet: true });
 
   for (const target of targets) {
