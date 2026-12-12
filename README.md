@@ -75,7 +75,11 @@ O APK é distribuído pelas Releases deste repositório. O Android pode exibir a
 
 O **Sleep My Angel não está na App Store** e não tem um arquivo `.ipa` para instalar. No iPhone e no iPad, o jeito seguro de usar é abrir a **versão web no Safari** e adicionar à Tela de Início. Isso usa o modo de aplicativo do próprio iOS: não é jailbreak, não instala perfil de empresa e não pede a senha da sua conta Apple.
 
-Você vai precisar do **link da versão web** (a mesma página que abre no navegador do computador). Quem cuida do app envia esse endereço; não use links de desconhecidos.
+O link público da versão web é:
+
+**https://sorodeleite.github.io/sleep-my-angel/**
+
+Ele é atualizado automaticamente a cada envio para a branch `main`. Abra esse endereço no Safari do iPhone ou iPad; não use links de desconhecidos.
 
 1. Abra o link no **Safari** (no iPhone, o Chrome e outros navegadores não têm a opção de adicionar à Tela de Início do mesmo jeito).
 2. Toque no botão **Compartilhar** — o quadradinho com uma flecha para cima, na barra de baixo ou no topo da página.
@@ -90,7 +94,7 @@ Você vai precisar do **link da versão web** (a mesma página que abre no naveg
 - Exporte um **backup** de vez em quando no cartão de perfil e guarde o arquivo ZIP fora do celular.
 - Para atualizar, abra o link de novo no Safari e recarregue a página. Se a versão antiga continuar aparecendo, feche a aba e abra outra vez.
 - Se a página pedir para instalar um **perfil**, ativar **gerenciamento de dispositivo** ou digitar sua senha da Apple, **pare**: o app não precisa disso. Só continue se o link veio de uma pessoa de confiança.
-- Ainda não existe um link público? Quem cuida do app pode publicar a pasta `site/` em uma hospedagem estática (GitHub Pages, por exemplo) e compartilhar o endereço `https`.
+- O site é publicado no GitHub Pages a partir da pasta `site/` gerada por `node scripts/build.js --site-only`. O workflow `.github/workflows/deploy-pages.yml` cuida disso sozinho a cada push na `main`.
 
 > **não existe `.ipa`, TestFlight ou instalação por AltStore neste projeto.** Desconfie de qualquer pessoa oferecendo um "sleep my angel para iPhone" por fora do link oficial.
 
@@ -160,6 +164,8 @@ npm run web
 ```
 
 Ela abre no navegador em `http://127.0.0.1:4173`. Para encerrar, volte à janela do PowerShell e pressione **Ctrl + C**.
+
+A versão web pública fica em **https://sorodeleite.github.io/sleep-my-angel/** e é atualizada automaticamente pelo GitHub Pages sempre que a branch `main` recebe um push.
 
 **Importante:** abrir o app no Windows e gerar um APK Android são coisas diferentes. Para apenas usar o app no computador, você só precisa seguir os passos acima — não precisa de JDK, Android Studio ou chave de assinatura.
 
