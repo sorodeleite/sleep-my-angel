@@ -394,7 +394,7 @@
         panel = document.createElement('div');
         panel.id = 'expanded-player';
         panel.className = 'expanded-player';
-        panel.innerHTML = '<button class="expanded-close" type="button" aria-label="fechar">×</button><div class="expanded-art-wrap"><img class="expanded-art" alt="capa do áudio"></div><div class="expanded-info"><h2></h2><p></p></div><div class="expanded-progress"><span class="expanded-current">0:00</span><div class="expanded-track"><i></i></div><span class="expanded-total">0:00</span></div><div class="expanded-volume"><div class="expanded-volume-head"><span>volume do áudio</span><output class="expanded-volume-value">80%</output></div><input class="expanded-volume-slider" type="range" min="0" max="2" step="0.01" value="0.8" aria-label="volume do áudio"></div><div class="expanded-controls"><button data-player="prev" aria-label="anterior">◀◀</button><button data-player="toggle" class="expanded-toggle" aria-label="pausar">Ⅱ</button><button data-player="next" aria-label="próximo">▶▶</button></div><section class="expanded-queue"><div class="expanded-queue-head"><strong>fila de meditações</strong><button type="button" data-player="clear-queue">limpar fila</button></div><div class="expanded-queue-list" aria-live="polite"></div></section></div>';
+        panel.innerHTML = '<button class="expanded-close" type="button" aria-label="fechar">×</button><div class="expanded-art-wrap"><img class="expanded-art" alt="capa do áudio"></div><div class="expanded-info"><h2></h2><p></p></div><div class="expanded-progress"><span class="expanded-current">0:00</span><div class="expanded-track"><i></i></div><span class="expanded-total">0:00</span></div><div class="expanded-volume"><div class="expanded-volume-head"><span>volume do áudio</span><output class="expanded-volume-value">80%</output></div><input class="expanded-volume-slider" type="range" min="0" max="2" step="0.01" value="0.8" aria-label="volume do áudio"></div><div class="expanded-controls"><button data-player="prev" aria-label="anterior">◀◀</button><button data-player="toggle" class="expanded-toggle" aria-label="pausar">Ⅱ</button><button data-player="next" aria-label="próximo">▶▶</button></div><section class="expanded-queue"><div class="expanded-queue-head"><strong>fila</strong><button type="button" data-player="clear-queue">limpar fila</button></div><div class="expanded-queue-list" aria-live="polite"></div></section></div>';
         document.body.appendChild(panel);
         panel.querySelector('.expanded-close').addEventListener('click', () => panel.classList.remove('open'));
         const expandedVolume = panel.querySelector('.expanded-volume-slider');
@@ -405,12 +405,20 @@
           player.setVolume(Number(expandedVolume.value));
         });
         panel.addEventListener('click', event => {
-          const action = event.target.closest('[data-player]')?.dataset.player;
+          const actionButton = event.target.closest('[data-player]');
+          const action = actionButton?.dataset.player;
+          const queueIndex = Number(event.target.closest('[data-queue-index]')?.dataset.queueIndex);
           if (action === 'prev') player.prev();
           if (action === 'next') player.next();
           if (action === 'toggle') player.toggle();
           if (action === 'clear-queue') player.clearUpcoming();
-          if (action === 'remove-queue') player.removeFromQueue(Number(event.target.closest('[data-queue-index]')?.dataset.queueIndex));
+          if (action === 'remove-queue') player.removeFromQueue(queueIndex);
+          if (action === 'toggle-loop') {
+            const track = player.queue[queueIndex];
+            player.setTrackLoop(queueIndex, !(track && track.loop));
+          }
+          if (action === 'queue-up') player.moveQueueItem(queueIndex, queueIndex - 1);
+          if (action === 'queue-down') player.moveQueueItem(queueIndex, queueIndex + 1);
         });
       }
       panel.querySelector('.expanded-art').src = track.cover || '';
@@ -475,23 +483,57 @@
       if (!upcoming.length) {
         const empty = document.createElement('p');
         empty.className = 'expanded-queue-empty';
-        empty.textContent = 'nenhuma meditação na fila · adicione pelas capas na biblioteca';
+        empty.textContent = 'nenhum áudio na fila';
         panel.appendChild(empty);
         return;
       }
       upcoming.forEach(function (track, offset) {
         const queueIndex = currentIndex + 1 + offset;
         const row = document.createElement('div');
-        row.className = 'expanded-queue-item';
+        row.className = 'expanded-queue-item' + (track.loop ? ' is-looping' : '');
         const title = document.createElement('span');
+        title.className = 'queue-title';
         title.textContent = track.title;
+
+        const loop = document.createElement('button');
+        loop.type = 'button';
+        loop.dataset.player = 'toggle-loop';
+        loop.dataset.queueIndex = String(queueIndex);
+        loop.textContent = '⟳';
+        loop.title = 'repetir só este áudio';
+        loop.classList.toggle('is-active', Boolean(track.loop));
+        loop.setAttribute('aria-pressed', track.loop ? 'true' : 'false');
+        loop.setAttribute('aria-label', (track.loop ? 'parar de repetir ' : 'repetir ') + track.title);
+
+        const up = document.createElement('button');
+        up.type = 'button';
+        up.dataset.player = 'queue-up';
+        up.dataset.queueIndex = String(queueIndex);
+        up.textContent = '↑';
+        up.title = 'mover para cima';
+        up.disabled = offset === 0;
+        up.setAttribute('aria-label', 'mover ' + track.title + ' para cima');
+
+        const down = document.createElement('button');
+        down.type = 'button';
+        down.dataset.player = 'queue-down';
+        down.dataset.queueIndex = String(queueIndex);
+        down.textContent = '↓';
+        down.title = 'mover para baixo';
+        down.disabled = offset === upcoming.length - 1;
+        down.setAttribute('aria-label', 'mover ' + track.title + ' para baixo');
+
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.dataset.player = 'remove-queue';
         remove.dataset.queueIndex = String(queueIndex);
         remove.textContent = '×';
         remove.setAttribute('aria-label', 'remover ' + track.title + ' da fila');
+
         row.appendChild(title);
+        row.appendChild(loop);
+        row.appendChild(up);
+        row.appendChild(down);
         row.appendChild(remove);
         panel.appendChild(row);
       });

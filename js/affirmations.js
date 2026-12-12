@@ -411,11 +411,11 @@
     let cover = '';
     if (playlistCoverFile) {
       try {
-        coverMediaId = await SMA.audioStore.put(playlistCoverFile, { kind: 'cover' });
-        const record = await SMA.audioStore.get(coverMediaId);
-        if (!record || !record.blob) throw new Error('falha ao verificar a capa');
-        cover = SMA.audioStore.url(coverMediaId, record.blob);
+        const prepared = SMA.prepareCover ? await SMA.prepareCover(playlistCoverFile) : { blob: playlistCoverFile };
+        coverMediaId = await SMA.audioStore.put(prepared.blob, { kind: 'cover' });
+        cover = SMA.audioStore.url(coverMediaId, prepared.blob);
       } catch (error) {
+        if (coverMediaId) await SMA.audioStore.remove(coverMediaId).catch(function () {});
         SMA.toast('não consegui guardar essa capa');
         return;
       }
@@ -517,26 +517,27 @@
       event.target.value = '';
       const playlist = playlists.find(function (item) { return item.id === playlistId; });
       if (!file || !playlist || !file.type.startsWith('image/')) return;
+      let coverId = '';
       try {
         const previousId = playlist.coverMediaId;
-        const coverId = await SMA.audioStore.put(file, { kind: 'cover' });
-        const record = await SMA.audioStore.get(coverId);
-        if (!record || !record.blob) throw new Error('falha ao verificar a capa');
         const previousCoverId = playlist.coverMediaId;
         const previousCover = playlist.cover;
+        const prepared = SMA.prepareCover ? await SMA.prepareCover(file) : { blob: file };
+        coverId = await SMA.audioStore.put(prepared.blob, { kind: 'cover' });
         playlist.coverMediaId = coverId;
-        playlist.cover = SMA.audioStore.url(coverId, record.blob);
+        playlist.cover = SMA.audioStore.url(coverId, prepared.blob);
         if (!savePlaylists()) {
           playlist.coverMediaId = previousCoverId;
           playlist.cover = previousCover;
-          await SMA.audioStore.remove(coverId);
+          await SMA.audioStore.remove(coverId).catch(function () {});
           SMA.toast('não consegui salvar a nova capa. a capa anterior foi mantida', 'error');
           return;
         }
-        if (previousId) await SMA.audioStore.remove(previousId);
+        if (previousId) await SMA.audioStore.remove(previousId).catch(function () {});
         renderPlaylists();
         SMA.toast('capa atualizada ♡');
       } catch (error) {
+        if (coverId) await SMA.audioStore.remove(coverId).catch(function () {});
         SMA.toast('não consegui atualizar essa capa');
       }
     });

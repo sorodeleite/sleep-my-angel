@@ -4,6 +4,7 @@
   const COVER_KEY = 'sma_book_covers';
   const BOOK_META_KEY = 'sma_book_meta';
   const BOOK_SHELVES_KEY = 'sma_book_shelves';
+  const BOOK_ORDER_KEY = 'sma_book_order';
   const PROGRESS_KEY = 'sma_book_progress';
   const FONT_KEY = 'sma_reader_font';
   const THEME_KEY = 'sma_reader_theme';
@@ -19,6 +20,8 @@
   let coverOverrides = {};
   let metaOverrides = {};
   let bookShelves = [];
+  let bookOrder = [];
+  let booksReordering = false;
   let activeBookShelf = 'all';
   let progress = {};
   let bookmarks = {};
@@ -66,6 +69,9 @@
     bookShelves = SMA.readJSON(BOOK_SHELVES_KEY, []);
     if (!Array.isArray(bookShelves)) bookShelves = [];
     bookShelves = bookShelves.filter((name) => typeof name === 'string').map((name) => name.trim()).filter(Boolean);
+    bookOrder = SMA.readJSON(BOOK_ORDER_KEY, []);
+    if (!Array.isArray(bookOrder)) bookOrder = [];
+    bookOrder = bookOrder.map(String);
     progress = SMA.readJSON(PROGRESS_KEY, {});
     if (!progress || typeof progress !== 'object' || Array.isArray(progress)) progress = {};
     bookmarks = readBookMap(BOOKMARKS_KEY);
@@ -195,14 +201,53 @@
       shelf: meta.shelf || '',
       coverZoom: Number.isFinite(Number(meta.coverZoom)) ? SMA.clamp(Number(meta.coverZoom), 1, 1.6) : 1,
       baseTitle: book.title,
-      baseAuthor: book.author
+      baseAuthor: book.author,
+      baseText: book.text
     });
   }
 
   function allBooks() {
     const builtins = books.filter(function (book) { return book.builtin; }).map(applyBookOverrides);
     const imported = books.filter(function (book) { return !book.builtin; }).map(applyBookOverrides);
-    return builtins.concat(imported);
+    return orderBooks(builtins.concat(imported));
+  }
+
+  function orderBooks(list) {
+    if (!bookOrder.length) return list;
+    const rank = new Map();
+    bookOrder.forEach(function (id, index) { rank.set(id, index); });
+    return list.slice().sort(function (a, b) {
+      const rankA = rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER;
+      const rankB = rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER;
+      return rankA - rankB;
+    });
+  }
+
+  function persistBookOrder() {
+    if (!SMA.writeJSON(BOOK_ORDER_KEY, bookOrder)) {
+      SMA.toast('não consegui guardar a ordem da estante');
+    }
+  }
+
+  function moveBook(bookId, delta, visibleList) {
+    const list = orderBooks(allBooks());
+    const visibleIds = new Set((visibleList || list).map(function (book) { return book.id; }));
+    const positions = [];
+    const visible = [];
+    list.forEach(function (book, index) {
+      if (!visibleIds.has(book.id)) return;
+      positions.push(index);
+      visible.push(book);
+    });
+    const index = visible.findIndex(function (book) { return book.id === bookId; });
+    const target = index + delta;
+    if (index < 0 || target < 0 || target >= visible.length) return;
+    const moved = visible.splice(index, 1)[0];
+    visible.splice(target, 0, moved);
+    positions.forEach(function (position, i) { list[position] = visible[i]; });
+    bookOrder = list.map(function (book) { return book.id; });
+    persistBookOrder();
+    render();
   }
 
   function coverNode(book) {
@@ -245,7 +290,7 @@
     assignBookShelf(book, shelfName);
   }
 
-  function bookCard(book) {
+  function bookCard(book, visibleList) {
     const card = document.createElement('article');
     card.className = 'book-card'; card.dataset.id = book.id; card.appendChild(coverNode(book));
     const info = document.createElement('div'); info.className = 'book-info';
@@ -277,6 +322,29 @@
     open.textContent = percent > 0 ? 'continuar' : 'ler';
     open.addEventListener('click', function (event) { event.stopPropagation(); openBook(book); });
     actions.appendChild(open);
+
+    const editButton = document.createElement('button'); editButton.type = 'button';
+    editButton.className = 'action-btn book-edit-btn'; editButton.textContent = '✎';
+    editButton.title = 'editar nome, autor, capa' + (book.format === 'thread' ? ' ou texto' : '');
+    editButton.setAttribute('aria-label', 'editar informações de ' + book.title);
+    editButton.addEventListener('click', function (event) { event.stopPropagation(); openBookMetaEditor(book); });
+    actions.appendChild(editButton);
+
+    if (booksReordering) {
+      const list = visibleList || allBooks();
+      const index = list.findIndex(function (item) { return item.id === book.id; });
+      const order = document.createElement('div'); order.className = 'card-order book-order';
+      const up = document.createElement('button'); up.type = 'button'; up.className = 'card-order-btn'; up.textContent = '↑';
+      up.title = 'mover para cima'; up.setAttribute('aria-label', 'mover ' + book.title + ' para cima');
+      up.disabled = index <= 0;
+      up.addEventListener('click', function (event) { event.stopPropagation(); moveBook(book.id, -1, list); });
+      const down = document.createElement('button'); down.type = 'button'; down.className = 'card-order-btn'; down.textContent = '↓';
+      down.title = 'mover para baixo'; down.setAttribute('aria-label', 'mover ' + book.title + ' para baixo');
+      down.disabled = index < 0 || index >= list.length - 1;
+      down.addEventListener('click', function (event) { event.stopPropagation(); moveBook(book.id, 1, list); });
+      order.appendChild(up); order.appendChild(down);
+      actions.appendChild(order);
+    }
 
     const menuWrap = document.createElement('div'); menuWrap.className = 'book-menu-wrap';
     const menuButton = document.createElement('button'); menuButton.type = 'button';
@@ -339,6 +407,7 @@
     menuWrap.appendChild(menuButton); actions.appendChild(menuWrap);
     info.appendChild(actions); card.appendChild(info);
     card.addEventListener('click', function (event) {
+      if (booksReordering) return;
       if (event.target.closest('button, select, label')) return;
       openBook(book);
     });
@@ -367,7 +436,21 @@
     });
     selector.value = activeBookShelf;
     selector.addEventListener('change', function () { activeBookShelf = selector.value; render(); });
-    toolbar.appendChild(selector); root.appendChild(toolbar);
+    toolbar.appendChild(selector);
+    const reorder = document.createElement('button');
+    reorder.type = 'button';
+    reorder.className = 'btn-secondary books-reorder-btn';
+    reorder.textContent = '⇅ organizar';
+    reorder.title = 'mudar a ordem dos livros';
+    reorder.setAttribute('aria-pressed', booksReordering ? 'true' : 'false');
+    reorder.classList.toggle('active', booksReordering);
+    reorder.addEventListener('click', function () {
+      booksReordering = !booksReordering;
+      render();
+      if (booksReordering) SMA.toast('use as setinhas pra ordenar sua estante');
+    });
+    toolbar.appendChild(reorder);
+    root.appendChild(toolbar);
     const shelf = document.createElement('div'); shelf.className = 'books-shelf';
     const all = allBooks();
     const list = activeBookShelf === 'all' ? all : all.filter((book) => (book.shelf || '') === activeBookShelf);
@@ -376,7 +459,7 @@
       empty.innerHTML = '<div class="empty-icon">☾</div><p>sua estante está vazia</p><span>importe um epub, pdf ou txt pra ler no cantinho</span>';
       shelf.appendChild(empty);
     }
-    list.forEach(function (book) { shelf.appendChild(bookCard(book)); });
+    list.forEach(function (book) { shelf.appendChild(bookCard(book, list)); });
     root.appendChild(shelf);
     const hint = document.createElement('p'); hint.className = 'books-hint';
     hint.textContent = list.length + (list.length === 1 ? ' livrinho' : ' livrinhos') + ' ‧ toque na capa pra abrir';
@@ -467,6 +550,11 @@
     const format = SMA.select('#book-edit-format');
     if (titleInput) titleInput.value = book.title || '';
     if (authorInput) authorInput.value = book.author || '';
+    const threadGroup = SMA.select('#book-thread-text-group');
+    const threadInput = SMA.select('#book-thread-text-input');
+    const isThread = book.format === 'thread';
+    if (threadGroup) threadGroup.hidden = !isThread;
+    if (threadInput) threadInput.value = isThread ? String(book.text || '') : '';
     if (format) format.textContent = formatLabel(book.format);
     const existingShelf = SMA.select('#book-shelf-input');
     if (existingShelf) {
@@ -519,6 +607,18 @@
       titleInput?.focus();
       return;
     }
+    const threadGroup = SMA.select('#book-thread-text-group');
+    const threadInput = SMA.select('#book-thread-text-input');
+    const isThread = editingBook.format === 'thread';
+    let nextText = null;
+    if (isThread && threadGroup && !threadGroup.hidden && threadInput) {
+      nextText = threadInput.value.replace(/\r\n/g, '\n').trim();
+      if (!nextText) {
+        SMA.toast('a thread precisa ter algum texto');
+        threadInput.focus();
+        return;
+      }
+    }
     const baseTitle = editingBook.baseTitle || editingBook.title || '';
     const baseAuthor = editingBook.baseAuthor != null ? editingBook.baseAuthor : (editingBook.author || '');
     const record = Object.assign({}, metaOverrides[editingBook.id] || {});
@@ -534,6 +634,26 @@
       delete metaOverrides[editingBook.id];
     }
     persistBookMeta();
+    if (isThread && nextText != null) {
+      const previousText = String(editingBook.text || '');
+      if (nextText !== previousText.trim()) {
+        editingBook.text = nextText;
+        const imported = importedMeta.find(function (item) { return item.id === editingBook.id; });
+        if (imported) {
+          imported.text = nextText;
+          persistImported();
+        }
+        if (reader && reader.id === editingBook.id) {
+          const threadBook = editingBook;
+          editingBook = null;
+          SMA.select('#modal-book')?.classList.remove('open');
+          render();
+          openBook(threadBook);
+          SMA.toast('thread atualizada ‧°');
+          return;
+        }
+      }
+    }
     if (reader && reader.id === editingBook.id) {
       if (el.readerTitle) el.readerTitle.textContent = title;
       if (el.readerAuthor) el.readerAuthor.textContent = author;
@@ -547,8 +667,10 @@
     if (!editingBook) return;
     const titleInput = SMA.select('#book-title-input');
     const authorInput = SMA.select('#book-author-input');
+    const threadInput = SMA.select('#book-thread-text-input');
     if (titleInput) titleInput.value = editingBook.baseTitle || editingBook.title || '';
     if (authorInput) authorInput.value = editingBook.baseAuthor || '';
+    if (threadInput && editingBook.format === 'thread') threadInput.value = String(editingBook.baseText || '');
   }
 
   async function applyCover(file) {

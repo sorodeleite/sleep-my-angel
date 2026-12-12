@@ -47,7 +47,7 @@
     return databasePromise;
   }
 
-  function transact(storeName, mode, action) {
+  function runTransaction(storeName, mode, action) {
     return openDatabase().then(function (database) {
       if (!database) {
         if (mode === 'readwrite') throw new Error('O armazenamento local não está disponível.');
@@ -88,6 +88,17 @@
     });
   }
 
+  function transact(storeName, mode, action) {
+    return runTransaction(storeName, mode, action).catch(function (error) {
+      // Writes can fail transiently right after the app returns from the
+      // background or while the browser is finishing another commit. Retrying
+      // once avoids losing a just-picked photo or audio file.
+      if (mode !== 'readwrite') throw error;
+      return new Promise(function (resolve) { setTimeout(resolve, 180); })
+        .then(function () { return runTransaction(storeName, mode, action); });
+    });
+  }
+
   function requestResult(request) {
     return new Promise(function (resolve) {
       request.onsuccess = function () {
@@ -121,18 +132,23 @@
 
   SMA.audioStore = {
     put: function (file, options) {
+      if (!file) return Promise.reject(new Error('nenhum arquivo de mídia foi escolhido'));
       const id = uniqueId(options && options.kind === 'cover' ? 'cover' : 'import');
+      const record = {
+        id: id,
+        name: file.name || (options && options.kind === 'cover' ? 'capa' : 'áudio'),
+        type: file.type || '',
+        kind: options && options.kind === 'cover' ? 'cover' : 'audio',
+        size: file.size || 0,
+        added: Date.now(),
+        blob: file
+      };
       return transact(STORE_AUDIO, 'readwrite', function (store) {
-        store.put({
-          id: id,
-          name: file.name,
-          type: file.type,
-          kind: options && options.kind === 'cover' ? 'cover' : 'audio',
-          size: file.size,
-          added: Date.now(),
-          blob: file
-        });
+        store.put(record);
         return id;
+      }).catch(function (error) {
+        if (error && !error.message) error.message = String(error);
+        throw error;
       });
     },
 

@@ -71,6 +71,31 @@ Para restaurar, toque em **importar backup** e escolha o ZIP salvo anteriormente
 O APK é distribuído pelas Releases deste repositório. O Android pode exibir avisos ao instalar aplicativos baixados fora da Play Store; confira se o arquivo veio deste repositório antes de continuar. O app não precisa de uma conta para funcionar. Veja o que é armazenado no aparelho e quais integrações externas são usadas na [**Política de Privacidade**](https://github.com/sorodeleite/sleep-my-angel/blob/main/PRIVACY.md).
 <br />
 
+### como usar no iPhone ou iPad
+
+O **Sleep My Angel não está na App Store** e não tem um arquivo `.ipa` para instalar. No iPhone e no iPad, o jeito seguro de usar é abrir a **versão web no Safari** e adicionar à Tela de Início. Isso usa o modo de aplicativo do próprio iOS: não é jailbreak, não instala perfil de empresa e não pede a senha da sua conta Apple.
+
+Você vai precisar do **link da versão web** (a mesma página que abre no navegador do computador). Quem cuida do app envia esse endereço; não use links de desconhecidos.
+
+1. Abra o link no **Safari** (no iPhone, o Chrome e outros navegadores não têm a opção de adicionar à Tela de Início do mesmo jeito).
+2. Toque no botão **Compartilhar** — o quadradinho com uma flecha para cima, na barra de baixo ou no topo da página.
+3. Deslize a lista e toque em **Adicionar à Tela de Início** (em algumas versões: **Adicionar à Tela Principal**).
+4. Confira se o nome é **sleep my angel** e toque em **Adicionar**.
+5. Abra pelo ícone novo. Ele abre em tela cheia, sem a barra do Safari, como um aplicativo normal.
+
+**cuidados importantes**
+
+- Na primeira abertura, deixe a página carregar até o fim e navegue um pouco. O iOS guarda os arquivos aos poucos para o app continuar funcionando offline.
+- Seus áudios importados, playlists, livros, scripts e notas ficam **no armazenamento do Safari**, não em uma conta. Se você apagar o ícone, limpar os dados do Safari ou trocar de aparelho sem backup, esses conteúdos podem ser perdidos.
+- Exporte um **backup** de vez em quando no cartão de perfil e guarde o arquivo ZIP fora do celular.
+- Para atualizar, abra o link de novo no Safari e recarregue a página. Se a versão antiga continuar aparecendo, feche a aba e abra outra vez.
+- Se a página pedir para instalar um **perfil**, ativar **gerenciamento de dispositivo** ou digitar sua senha da Apple, **pare**: o app não precisa disso. Só continue se o link veio de uma pessoa de confiança.
+- Ainda não existe um link público? Quem cuida do app pode publicar a pasta `site/` em uma hospedagem estática (GitHub Pages, por exemplo) e compartilhar o endereço `https`.
+
+> **não existe `.ipa`, TestFlight ou instalação por AltStore neste projeto.** Desconfie de qualquer pessoa oferecendo um "sleep my angel para iPhone" por fora do link oficial.
+
+<br/>
+
 ### como usar no computador (Windows)
 
 Você pode abrir o **Sleep My Angel como um programa normal do Windows**. Não precisa instalar Android Studio nem configurar nada de Android para isso.

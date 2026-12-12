@@ -56,11 +56,74 @@
   };
   const OVERRIDES_KEY = 'sma_track_overrides';
   const AVULSAS_KEY = 'sma_avulsas_track_ids';
+  const PLAYLIST_ORDER_KEY = 'sma_playlist_order';
   const CORVO_SECO = {
     id: 'corvo-seco',
     name: 'corvo seco',
     color: '#e6e1d8'
   };
+
+  function imageFromFile(file) {
+    return new Promise(function (resolve) {
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = function () {
+        URL.revokeObjectURL(url);
+        resolve(image);
+      };
+      image.onerror = function () {
+        URL.revokeObjectURL(url);
+        resolve(null);
+      };
+      image.src = url;
+    });
+  }
+
+  async function prepareCoverMedia(file) {
+    if (!file) return null;
+    const type = String(file.type || '');
+    const original = { blob: file, type: type || 'image/jpeg', name: file.name || 'capa' };
+    if (type.indexOf('image/') !== 0 || type === 'image/gif' || type === 'image/svg+xml') return original;
+    let source = null;
+    try {
+      source = await createImageBitmap(file);
+    } catch (error) {
+      source = await imageFromFile(file);
+    }
+    if (!source) return original;
+    const width0 = source.width || source.naturalWidth || 0;
+    const height0 = source.height || source.naturalHeight || 0;
+    if (!width0 || !height0) {
+      if (typeof source.close === 'function') source.close();
+      return original;
+    }
+    const maxSide = 1600;
+    const scale = Math.min(1, maxSide / Math.max(width0, height0));
+    if (scale === 1 && file.size < 900 * 1024) {
+      if (typeof source.close === 'function') source.close();
+      return original;
+    }
+    const width = Math.max(1, Math.round(width0 * scale));
+    const height = Math.max(1, Math.round(height0 * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      if (typeof source.close === 'function') source.close();
+      return original;
+    }
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, width, height);
+    context.drawImage(source, 0, 0, width, height);
+    if (typeof source.close === 'function') source.close();
+    const blob = await new Promise(function (resolve) {
+      canvas.toBlob(resolve, 'image/jpeg', 0.9);
+    });
+    if (!blob || !blob.size) return original;
+    const baseName = String(file.name || 'capa').replace(/\.[^.]+$/, '') || 'capa';
+    return { blob: blob, type: 'image/jpeg', name: baseName + '.jpg' };
+  }
 
   class Library {
     constructor(player) {
@@ -69,6 +132,9 @@
       this.playlists = [];
       this.avulsas = SMA.readJSON(AVULSAS_KEY, []);
       if (!Array.isArray(this.avulsas)) this.avulsas = [];
+      this.playlistOrder = SMA.readJSON(PLAYLIST_ORDER_KEY, []);
+      if (!Array.isArray(this.playlistOrder)) this.playlistOrder = [];
+      this.reordering = false;
       this.filter = 'all';
       this.search = '';
       this.activePlaylistId = null;
@@ -113,6 +179,43 @@
       await this.loadPlaylistOfflineAudio();
       await this.applyOverrides();
       this.ensureCorvoSeco();
+      this.prunePlaylistOrder();
+      this.render();
+    }
+
+    prunePlaylistOrder() {
+      const ids = new Set(this.playlists.map(function (playlist) { return playlist.id; }));
+      const previousLength = this.playlistOrder.length;
+      this.playlistOrder = this.playlistOrder.filter(function (id) { return ids.has(String(id)); }).map(String);
+      if (this.playlistOrder.length !== previousLength) this.persistPlaylistOrder();
+    }
+
+    orderedPlaylists() {
+      const rank = new Map();
+      this.playlistOrder.forEach(function (id, index) { rank.set(String(id), index); });
+      return this.playlists.slice().sort(function (a, b) {
+        const rankA = rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER;
+        const rankB = rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER;
+        return rankA - rankB;
+      });
+    }
+
+    persistPlaylistOrder() {
+      if (!SMA.writeJSON(PLAYLIST_ORDER_KEY, this.playlistOrder)) {
+        SMA.toast('não consegui guardar a ordem das playlists');
+      }
+    }
+
+    movePlaylist(playlistId, delta) {
+      const list = this.orderedPlaylists();
+      const index = list.findIndex(function (playlist) { return playlist.id === playlistId; });
+      if (index < 0) return;
+      const target = index + delta;
+      if (target < 0 || target >= list.length) return;
+      const moved = list.splice(index, 1)[0];
+      list.splice(target, 0, moved);
+      this.playlistOrder = list.map(function (playlist) { return playlist.id; });
+      this.persistPlaylistOrder();
       this.render();
     }
 
@@ -215,13 +318,14 @@
     async loadPlaylistOfflineAudio() {
       for (const playlist of this.playlists) {
         for (const item of playlist.youtubeItems || []) {
-          if (!item.offlineAudioId) continue;
-          const record = await SMA.audioStore.get(item.offlineAudioId);
-          if (record && record.blob && record.kind !== 'cover') {
-            item.fileUrl = SMA.audioStore.url(item.offlineAudioId, record.blob);
-            item.fileName = record.name || '';
-          } else {
-            item.offlineAudioId = '';
+          if (item.offlineAudioId) {
+            const record = await SMA.audioStore.get(item.offlineAudioId);
+            if (record && record.blob && record.kind !== 'cover') {
+              item.fileUrl = SMA.audioStore.url(item.offlineAudioId, record.blob);
+              item.fileName = record.name || '';
+            } else {
+              item.offlineAudioId = '';
+            }
           }
           if (item.coverMediaId) {
             const coverRecord = await SMA.audioStore.get(item.coverMediaId);
@@ -377,6 +481,19 @@
         self.openPlaylistAddMenu();
       });
 
+      SMA.select('#btn-reorder-library')?.addEventListener('click', function () {
+        self.reordering = !self.reordering;
+        if (self.reordering) {
+          self.activePlaylistId = null;
+          self.filter = 'playlists';
+          SMA.selectAll('.filter-pill').forEach(function (pill) {
+            pill.classList.toggle('active', pill.dataset.filter === 'playlists');
+          });
+        }
+        self.render();
+        SMA.toast(self.reordering ? 'use as setinhas pra ordenar suas playlists' : 'ordem salva ♡');
+      });
+
       SMA.select('#modal-cancel-playlist')?.addEventListener('click', function () {
         self.playlistModal.classList.remove('open');
       });
@@ -396,18 +513,19 @@
           SMA.toast('a capa precisa ter até 15 MB');
           return;
         }
+        let coverId = '';
         try {
           const previousId = playlist.coverMediaId;
-          const coverId = await SMA.audioStore.put(file, { kind: 'cover' });
-          const record = await SMA.audioStore.get(coverId);
-          if (!record || !record.blob) throw new Error('falha ao verificar a capa');
+          const prepared = await prepareCoverMedia(file);
+          coverId = await SMA.audioStore.put(prepared.blob, { kind: 'cover' });
           playlist.coverMediaId = coverId;
-          playlist.cover = SMA.audioStore.url(coverId, record.blob);
+          playlist.cover = SMA.audioStore.url(coverId, prepared.blob);
           this.persistPlaylists();
-          if (previousId) await SMA.audioStore.remove(previousId);
+          if (previousId) await SMA.audioStore.remove(previousId).catch(function () {});
           this.render();
           SMA.toast('capa da playlist atualizada ♡');
         } catch (error) {
+          if (coverId) await SMA.audioStore.remove(coverId).catch(function () {});
           SMA.toast('não consegui atualizar essa capa');
         }
       }.bind(this));
@@ -867,7 +985,7 @@
 
     playlistCards() {
       const self = this;
-      return this.playlists.map(function (playlist) {
+      return this.orderedPlaylists().map(function (playlist) {
         return {
           id: 'playlist-' + playlist.id,
           playlistId: playlist.id,
@@ -930,6 +1048,12 @@
         this.countLabel.textContent = visible.length + (visible.length === 1 ? ' item' : ' itens');
       }
 
+      const reorderButton = SMA.select('#btn-reorder-library');
+      if (reorderButton) {
+        reorderButton.classList.toggle('active', this.reordering);
+        reorderButton.setAttribute('aria-pressed', this.reordering ? 'true' : 'false');
+      }
+
       if (this.context) {
         this.context.hidden = !playlist;
         if (playlist) {
@@ -952,69 +1076,169 @@
 
       if (playlist && Array.isArray(playlist.youtubeItems)) {
         playlist.youtubeItems.forEach((item) => {
-          const card = document.createElement('article');
-          card.className = 'music-card youtube-import-card';
-          const cover = document.createElement('div');
-          cover.className = 'card-cover playlist-cover';
-          cover.style.backgroundColor = '#fbe6eb';
-          const coverSource = item.coverUrl || (item.videoId ? 'https://i.ytimg.com/vi/' + encodeURIComponent(item.videoId) + '/hqdefault.jpg' : '');
-          if (coverSource) {
-            const image = document.createElement('img');
-            image.className = 'cover-img';
-            image.src = coverSource;
-            image.alt = '';
-            image.loading = 'lazy';
-            image.addEventListener('error', function () {
-              image.remove();
-              cover.textContent = '▶';
-            });
-            cover.appendChild(image);
-          } else {
-            cover.textContent = '▶';
-          }
-          card.appendChild(cover);
-          const thumb = document.createElement('button');
-          thumb.type = 'button';
-          thumb.className = 'card-thumb';
-          thumb.setAttribute('aria-label', 'trocar thumb de ' + item.title);
-          thumb.title = 'trocar thumb';
-          thumb.innerHTML = CARD_THUMB_ICON;
-          thumb.addEventListener('click', function (event) {
-            event.stopPropagation();
-            this.pickCardCover(null, { playlist: playlist, item: item });
-          }.bind(this));
-          card.appendChild(thumb);
-          const title = document.createElement('div');
-          title.className = 'card-title';
-          title.textContent = item.title;
-          card.appendChild(title);
-          const subtitle = document.createElement('div');
-          subtitle.className = 'card-sub';
-          subtitle.textContent = item.author || 'YouTube';
-          card.appendChild(subtitle);
-          const open = document.createElement('button');
-          open.type = 'button';
-          open.className = 'btn-secondary';
-          open.textContent = 'Abrir no YouTube';
-          open.addEventListener('click', function (event) {
-            event.stopPropagation();
-            window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(item.videoId), '_blank', 'noopener');
-          });
-          card.appendChild(open);
-          const offline = document.createElement('button');
-          offline.type = 'button';
-          offline.className = 'btn-secondary';
-          offline.textContent = item.fileUrl ? 'Ouvir offline' : 'Baixar áudio';
-          offline.addEventListener('click', (event) => {
-            event.stopPropagation();
-            if (item.fileUrl) this.playYoutubeItem(playlist, item);
-            else this.downloadYoutubeAudio(playlist, item, offline);
-          });
-          card.appendChild(offline);
-          this.grid.appendChild(card);
+          this.grid.appendChild(this.youtubeCard(playlist, item));
         });
       }
       this.markPlaying(this.player.current());
+    }
+
+    youtubeCard(playlist, item) {
+      const self = this;
+      const card = document.createElement('article');
+      card.className = 'music-card youtube-import-card';
+      card.dataset.id = 'youtube-' + item.videoId;
+
+      const cover = document.createElement('div');
+      cover.className = 'card-cover playlist-cover';
+      const coverSource = item.coverUrl || (item.videoId ? 'https://i.ytimg.com/vi/' + encodeURIComponent(item.videoId) + '/hqdefault.jpg' : '');
+      if (coverSource) {
+        const image = document.createElement('img');
+        image.className = 'cover-img';
+        image.src = coverSource;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.addEventListener('error', function () {
+          image.remove();
+          cover.textContent = '▶';
+        });
+        cover.appendChild(image);
+      } else {
+        cover.textContent = '▶';
+      }
+      card.appendChild(cover);
+
+      const title = document.createElement('div');
+      title.className = 'card-title';
+      title.textContent = item.title;
+      title.title = item.title;
+      card.appendChild(title);
+
+      const subtitle = document.createElement('div');
+      subtitle.className = 'card-sub';
+      const dot = document.createElement('span');
+      dot.className = 'card-dot';
+      dot.style.backgroundColor = '#f2c4cf';
+      const text = document.createElement('span');
+      text.textContent = item.author || 'YouTube';
+      text.title = text.textContent;
+      subtitle.appendChild(dot);
+      subtitle.appendChild(text);
+      card.appendChild(subtitle);
+
+      const play = document.createElement('button');
+      play.type = 'button';
+      play.className = 'play-hover-btn';
+      play.setAttribute('aria-label', 'abrir ' + item.title + ' no youtube');
+      play.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+      play.addEventListener('click', function (event) {
+        event.stopPropagation();
+        self.openYoutubeItem(playlist, item);
+      });
+      card.appendChild(play);
+
+      const thumb = document.createElement('button');
+      thumb.type = 'button';
+      thumb.className = 'card-thumb';
+      thumb.setAttribute('aria-label', 'trocar thumb de ' + item.title);
+      thumb.title = 'trocar thumb';
+      thumb.innerHTML = CARD_THUMB_ICON;
+      thumb.addEventListener('click', function (event) {
+        event.stopPropagation();
+        self.pickCardCover(null, { playlist: playlist, item: item });
+      });
+      card.appendChild(thumb);
+
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'card-edit';
+      edit.textContent = '✎';
+      edit.setAttribute('aria-label', 'editar vídeo do YouTube');
+      edit.title = 'editar nome, capa e abrir no YouTube';
+      edit.addEventListener('click', function (event) {
+        event.stopPropagation();
+        self.openYoutubeItemEditor(playlist, item);
+      });
+      card.appendChild(edit);
+
+      card.addEventListener('click', function () {
+        self.openYoutubeItem(playlist, item);
+      });
+
+      return card;
+    }
+
+    openYoutubeItem(playlist, item) {
+      if (!item || !item.videoId) return;
+      window.open('https://www.youtube.com/watch?v=' + encodeURIComponent(item.videoId), '_blank', 'noopener');
+    }
+
+    openYoutubeItemEditor(playlist, item) {
+      if (!item) return;
+      const self = this;
+      const previous = document.getElementById('youtube-item-editor');
+      if (previous) previous.remove();
+      const backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop open';
+      backdrop.id = 'youtube-item-editor';
+      const box = document.createElement('div');
+      box.className = 'modal-box';
+      box.innerHTML = ''
+        + '<h3 class="modal-title">Editar vídeo do YouTube</h3>'
+        + '<p class="book-edit-hint">o nome e a capa aparecem na biblioteca. o play abre o vídeo no YouTube.</p>'
+        + '<div class="form-group"><label for="youtube-item-title">Nome</label><input type="text" id="youtube-item-title" class="form-input" maxlength="140"></div>'
+        + '<div class="form-group"><label for="youtube-item-author">Autor / canal</label><input type="text" id="youtube-item-author" class="form-input" maxlength="120"></div>'
+        + '<div class="youtube-item-actions">'
+        + '  <button type="button" class="btn-secondary" data-youtube-act="cover">✎ trocar capa</button>'
+        + '  <button type="button" class="btn-secondary" data-youtube-act="open">abrir no YouTube</button>'
+        + '</div>'
+        + '<div class="modal-buttons">'
+        + '  <button type="button" class="btn-secondary" data-youtube-act="cancel">Cancelar</button>'
+        + '  <button type="button" class="btn-primary" data-youtube-act="save">Salvar</button>'
+        + '</div>';
+      backdrop.appendChild(box);
+      document.body.appendChild(backdrop);
+      const titleInput = box.querySelector('#youtube-item-title');
+      const authorInput = box.querySelector('#youtube-item-author');
+      if (titleInput) titleInput.value = item.title || '';
+      if (authorInput) authorInput.value = item.author || '';
+      const close = function () { backdrop.remove(); };
+      backdrop.addEventListener('click', function (event) {
+        if (event.target === backdrop) close();
+      });
+      box.addEventListener('click', function (event) {
+        const action = event.target.closest('[data-youtube-act]')?.dataset.youtubeAct;
+        if (!action) return;
+        if (action === 'cancel') { close(); return; }
+        if (action === 'open') { self.openYoutubeItem(playlist, item); return; }
+        if (action === 'cover') {
+          close();
+          self.pickCardCover(null, { playlist: playlist, item: item });
+          return;
+        }
+        if (action === 'save') {
+          const title = titleInput ? titleInput.value.trim() : '';
+          if (!title) {
+            SMA.toast('dá um nome pro vídeo primeiro');
+            titleInput?.focus();
+            return;
+          }
+          item.title = title.slice(0, 140);
+          item.author = authorInput ? authorInput.value.trim().slice(0, 120) : '';
+          if (!self.persistPlaylists()) {
+            SMA.toast('não consegui salvar esse vídeo. tente novamente', 'error');
+            return;
+          }
+          close();
+          self.render();
+          SMA.toast('vídeo atualizado ♡');
+        }
+      });
+      setTimeout(function () {
+        if (titleInput) {
+          titleInput.focus();
+          titleInput.select();
+        }
+      }, 60);
     }
 
     emptyState(message) {
@@ -1159,6 +1383,37 @@
           });
           card.appendChild(remove);
         }
+        if (self.reordering) {
+          const order = document.createElement('div');
+          order.className = 'card-order';
+          const ordered = self.orderedPlaylists();
+          const position = ordered.findIndex(function (playlist) { return playlist.id === track.playlistId; });
+          const up = document.createElement('button');
+          up.type = 'button';
+          up.className = 'card-order-btn';
+          up.textContent = '↑';
+          up.title = 'mover para cima';
+          up.setAttribute('aria-label', 'mover ' + track.title + ' para cima');
+          up.disabled = position <= 0;
+          up.addEventListener('click', function (event) {
+            event.stopPropagation();
+            self.movePlaylist(track.playlistId, -1);
+          });
+          const down = document.createElement('button');
+          down.type = 'button';
+          down.className = 'card-order-btn';
+          down.textContent = '↓';
+          down.title = 'mover para baixo';
+          down.setAttribute('aria-label', 'mover ' + track.title + ' para baixo');
+          down.disabled = position < 0 || position >= ordered.length - 1;
+          down.addEventListener('click', function (event) {
+            event.stopPropagation();
+            self.movePlaylist(track.playlistId, 1);
+          });
+          order.appendChild(up);
+          order.appendChild(down);
+          card.appendChild(order);
+        }
       } else {
         const thumb = document.createElement('button');
         thumb.type = 'button';
@@ -1185,6 +1440,7 @@
       }
 
       card.addEventListener('click', function () {
+        if (self.reordering && track.isPlaylist) return;
         if (track.isPlaylist) {
           self.openPlaylist(track.playlistId);
         } else {
@@ -1439,12 +1695,14 @@
         .map((input) => input.value);
       // Playlists may be created empty so users can add downloaded audio later.
       let coverMediaId = '';
+      let coverUrl = '';
       if (this.playlistCoverDraft) {
         try {
-          coverMediaId = await SMA.audioStore.put(this.playlistCoverDraft, { kind: 'cover' });
-          const savedCover = await SMA.audioStore.get(coverMediaId);
-          if (!savedCover || !savedCover.blob) throw new Error('falha ao verificar a capa');
+          const prepared = await prepareCoverMedia(this.playlistCoverDraft);
+          coverMediaId = await SMA.audioStore.put(prepared.blob, { kind: 'cover' });
+          coverUrl = SMA.audioStore.url(coverMediaId, prepared.blob);
         } catch (error) {
+          if (coverMediaId) await SMA.audioStore.remove(coverMediaId).catch(function () {});
           SMA.toast('não consegui guardar a capa da playlist');
           return;
         }
@@ -1453,30 +1711,40 @@
         ? this.playlists.find((item) => item.id === this.editingPlaylistId)
         : null;
       const previousState = previous ? Object.assign({}, previous) : null;
+      const previousCoverId = previous ? previous.coverMediaId : '';
       if (previous) {
         previous.name = name.slice(0, 60);
         previous.color = this.selectedColor;
         previous.trackIds = trackIds;
         if (coverMediaId) {
           previous.coverMediaId = coverMediaId;
-          previous.cover = SMA.audioStore.url(coverMediaId, (await SMA.audioStore.get(coverMediaId)).blob);
+          previous.cover = coverUrl;
         }
       } else {
+        const createdId = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 7);
         this.playlists.push({
-          id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 7),
+          id: createdId,
           name: name.slice(0, 60),
           color: this.selectedColor,
           coverMediaId: coverMediaId,
-          cover: coverMediaId ? SMA.audioStore.url(coverMediaId, (await SMA.audioStore.get(coverMediaId)).blob) : '',
+          cover: coverMediaId ? coverUrl : '',
           trackIds: trackIds
         });
+        this.playlistOrder.push(createdId);
+        this.persistPlaylistOrder();
       }
       if (!this.persistPlaylists()) {
         if (previous && previousState) Object.assign(previous, previousState);
-        else this.playlists.pop();
+        else {
+          const removed = this.playlists.pop();
+          if (removed) this.playlistOrder = this.playlistOrder.filter(function (id) { return id !== removed.id; });
+        }
         if (coverMediaId) await SMA.audioStore.remove(coverMediaId);
         SMA.toast('não consegui salvar a playlist. tente novamente', 'error');
         return;
+      }
+      if (coverMediaId && previousCoverId && previousCoverId !== coverMediaId) {
+        await SMA.audioStore.remove(previousCoverId).catch(function () {});
       }
       this.playlistModal.classList.remove('open');
       this.editingPlaylistId = null;
@@ -1502,6 +1770,10 @@
       }
       if (playlistId === CORVO_SECO.id) SMA.writeText('corvo_seco_hidden', '1');
       if (playlist.coverMediaId) await SMA.audioStore.remove(playlist.coverMediaId);
+      if (this.playlistOrder.includes(playlistId)) {
+        this.playlistOrder = this.playlistOrder.filter(function (id) { return id !== playlistId; });
+        this.persistPlaylistOrder();
+      }
       if (this.activePlaylistId === playlistId) this.activePlaylistId = null;
       this.render();
       SMA.toast('playlist apagada');
@@ -1558,17 +1830,16 @@
         return;
       }
       let coverId = '';
-      let record = null;
+      let prepared = null;
       try {
-        coverId = await SMA.audioStore.put(file, { kind: 'cover' });
-        record = await SMA.audioStore.get(coverId);
-        if (!record || !record.blob) throw new Error('falha ao verificar a mídia salva');
+        prepared = await prepareCoverMedia(file);
+        coverId = await SMA.audioStore.put(prepared.blob, { kind: 'cover' });
       } catch (error) {
         if (coverId) await SMA.audioStore.remove(coverId).catch(function () {});
         SMA.toast('não consegui salvar essa thumb. confira o espaço disponível.', 'error');
         return;
       }
-      const coverUrl = SMA.audioStore.url(coverId, record.blob);
+      const coverUrl = SMA.audioStore.url(coverId, prepared.blob);
       if (target.youtube && target.youtube.item) {
         const item = target.youtube.item;
         const previousId = item.coverMediaId || '';
@@ -1581,22 +1852,22 @@
           SMA.toast('não consegui salvar a thumb. tente novamente', 'error');
           return;
         }
-        if (previousId && previousId !== coverId) await SMA.audioStore.remove(previousId);
+        if (previousId && previousId !== coverId) await SMA.audioStore.remove(previousId).catch(function () {});
         this.render();
       } else if (target.track) {
         const track = target.track;
         const override = this.overrides[track.id] || {};
         const previousId = override.coverMediaId || track.coverMediaId || '';
         track.cover = coverUrl;
-        track.coverMediaType = file.type;
+        track.coverMediaType = prepared.type;
         track.coverMediaId = coverId;
         track.usingDefaultCover = false;
         override.coverMediaId = coverId;
-        override.coverMediaType = file.type;
+        override.coverMediaType = prepared.type;
         delete override.cover;
         this.overrides[track.id] = override;
         this.persistOverrides();
-        if (previousId && previousId !== coverId) await SMA.audioStore.remove(previousId);
+        if (previousId && previousId !== coverId) await SMA.audioStore.remove(previousId).catch(function () {});
         this.render();
       }
       SMA.toast('thumb atualizada ♡');
@@ -1611,14 +1882,10 @@
         const blob = await response.blob();
         if (!blob || !blob.size) return;
         const file = new File([blob], 'thumb-' + item.videoId + '.jpg', { type: blob.type || 'image/jpeg' });
-        coverId = await SMA.audioStore.put(file, { kind: 'cover' });
-        const record = await SMA.audioStore.get(coverId);
-        if (!record || !record.blob) {
-          await SMA.audioStore.remove(coverId).catch(function () {});
-          return;
-        }
+        const prepared = await prepareCoverMedia(file);
+        coverId = await SMA.audioStore.put(prepared.blob, { kind: 'cover' });
         item.coverMediaId = coverId;
-        item.coverUrl = SMA.audioStore.url(coverId, record.blob);
+        item.coverUrl = SMA.audioStore.url(coverId, prepared.blob);
       } catch (error) {
         if (coverId) await SMA.audioStore.remove(coverId).catch(function () {});
       }
@@ -1729,20 +1996,23 @@
         override.artist = artist;
       }
       if (this.coverDraft) {
+        let coverId = '';
         try {
           const previousCoverId = override.coverMediaId || track.coverMediaId;
-          const coverId = await SMA.audioStore.put(this.coverDraft.file, { kind: 'cover' });
-          const mediaRecord = await SMA.audioStore.get(coverId);
-          if (!mediaRecord || !mediaRecord.blob) throw new Error('falha ao verificar a mídia salva');
-          track.cover = SMA.audioStore.url(coverId, mediaRecord.blob);
-          track.coverMediaType = this.coverDraft.type;
+          const prepared = await prepareCoverMedia(this.coverDraft.file);
+          coverId = await SMA.audioStore.put(prepared.blob, { kind: 'cover' });
+          track.cover = SMA.audioStore.url(coverId, prepared.blob);
+          track.coverMediaType = prepared.type;
           track.coverMediaId = coverId;
           track.usingDefaultCover = false;
           override.coverMediaId = coverId;
-          override.coverMediaType = this.coverDraft.type;
+          override.coverMediaType = prepared.type;
           delete override.cover;
-          if (previousCoverId && previousCoverId !== coverId) await SMA.audioStore.remove(previousCoverId);
+          if (previousCoverId && previousCoverId !== coverId) {
+            await SMA.audioStore.remove(previousCoverId).catch(function () {});
+          }
         } catch (error) {
+          if (coverId) await SMA.audioStore.remove(coverId).catch(function () {});
           SMA.toast('não consegui salvar a mídia. confira o espaço disponível.', 'error');
           return;
         }
@@ -1892,4 +2162,5 @@
   }
 
   SMA.Library = Library;
+  SMA.prepareCover = prepareCoverMedia;
 })();

@@ -11,6 +11,7 @@
   let busy = null;
   let nameResolve = null;
   let movingPin = null;
+  let movingFolder = null;
   let initialized = false;
   let pinterestSyncing = false;
 
@@ -745,6 +746,7 @@
 
   function movePin(pin) {
     movingPin = pin;
+    movingFolder = null;
     const board = boardById(pin.boardId);
     if (!board) return;
     const modal = document.getElementById('modal-mood-move');
@@ -765,9 +767,53 @@
     modal.classList.add('open');
   }
 
+  function moveFolder(folder) {
+    movingPin = null;
+    movingFolder = folder;
+    const board = boardById(folder.boardId);
+    if (!board) return;
+    const modal = document.getElementById('modal-mood-move');
+    const title = document.getElementById('mood-move-title');
+    const select = document.getElementById('mood-move-select');
+    if (!modal || !select) return;
+    if (title) title.textContent = 'mover “' + (folder.title || 'subpasta') + '”';
+    const blocked = new Set([folder.id].concat(descendants(folder.id).map(function (item) { return item.id; })));
+    const options = ['<option value="">raiz de ' + esc(board.title) + '</option>'];
+    const walk = function (parentId, depth) {
+      childFolders(board.id, parentId).forEach(function (item) {
+        if (blocked.has(item.id)) return;
+        options.push('<option value="' + esc(item.id) + '">' + '— '.repeat(depth) + esc(item.title) + '</option>');
+        walk(item.id, depth + 1);
+      });
+    };
+    walk(null, 0);
+    select.innerHTML = options.join('');
+    select.value = folder.parentId || '';
+    modal.classList.add('open');
+  }
+
   async function savePinMove() {
     const select = document.getElementById('mood-move-select');
-    if (!movingPin || !select) return;
+    if (!select || (!movingPin && !movingFolder)) return;
+    if (movingFolder) {
+      const folder = movingFolder;
+      const parentId = select.value || null;
+      const blocked = new Set([folder.id].concat(descendants(folder.id).map(function (item) { return item.id; })));
+      if (parentId && blocked.has(parentId)) {
+        SMA.toast('não dá pra mover uma subpasta pra dentro dela mesma');
+        return;
+      }
+      folder.parentId = parentId;
+      folder.updatedAt = now();
+      await SMA.moodStore.saveFolder(folder);
+      await touchBoard(folder.boardId);
+      document.getElementById('modal-mood-move').classList.remove('open');
+      movingFolder = null;
+      await refresh();
+      render();
+      SMA.toast('subpasta movida ✧');
+      return;
+    }
     movingPin.folderId = select.value || null;
     movingPin.updatedAt = now();
     let maxOrder = 0;
@@ -781,6 +827,7 @@
     await touchBoard(movingPin.boardId);
     document.getElementById('modal-mood-move').classList.remove('open');
     movingPin = null;
+    movingFolder = null;
     await refresh();
     render();
     SMA.toast('pin movido ✧');
@@ -900,6 +947,7 @@
       { label: 'abrir subpasta', run: function () { openFolder(folder.id); } },
       { label: 'usar primeiras fotos no ícone', run: function () { folder.iconPinIds = []; folder.updatedAt = now(); SMA.moodStore.saveFolder(folder).then(function () { refresh().then(render); }); } },
       { label: 'renomear', run: function () { renameFolder(folder); } },
+      { label: 'mover pra…', run: function () { moveFolder(folder); } },
       { label: 'apagar subpasta', danger: true, run: function () { deleteFolder(folder); } }
     ]);
   }
@@ -1289,7 +1337,31 @@
     if (Array.isArray(data.pins)) return data.pins;
     if (Array.isArray(data.items)) return data.items;
     if (Array.isArray(data.data)) return data.data;
-    return [];
+    if (data.id || data.pin_id || data.entity_id) return [data];
+    const entities = [];
+    Object.keys(data).forEach(function (key) {
+      const item = data[key];
+      if (!item || typeof item !== 'object') return;
+      if (item.id || item.pin_id || item.entity_id) {
+        entities.push(item);
+      } else if (item.images || item.image || item.type === 'pin') {
+        entities.push(Object.assign({ id: key }, item));
+      }
+    });
+    return entities;
+  }
+
+  function optionValueFromResourceKey(key, name) {
+    try {
+      const pairs = JSON.parse(key);
+      if (!Array.isArray(pairs)) return '';
+      const found = pairs.find(function (pair) {
+        return Array.isArray(pair) && pair[0] === name;
+      });
+      return found ? String(found[1] == null ? '' : found[1]) : '';
+    } catch (error) {
+      return '';
+    }
   }
 
   function pinterestBookmark(response, json) {
@@ -1299,7 +1371,11 @@
   }
 
   function canUsePinterestApi() {
-    return Boolean((window.api && typeof window.api.fetchPinterestResource === 'function') || capacitorHttp());
+    return Boolean(
+      (window.api && typeof window.api.fetchPinterestResource === 'function')
+      || capacitorHttp()
+      || typeof fetch === 'function'
+    );
   }
 
   function capacitorHttp() {
@@ -1353,6 +1429,20 @@
       });
       if (!response.ok) throw new Error('status ' + response.status);
       return await response.text();
+    } catch (error) {
+      const proxies = [
+        function (target) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(target); },
+        function (target) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(target); }
+      ];
+      for (const proxy of proxies) {
+        try {
+          const text = await fetchText(proxy(url), 22000);
+          if (text && text.indexOf('resource_response') !== -1) return text;
+        } catch (proxyError) {
+          void proxyError;
+        }
+      }
+      throw error;
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -1422,8 +1512,8 @@
   }
 
   async function fetchBoardSections(parsed, boardPath, appVersion) {
-    if (!parsed.boardId || !boardPath || !parsed.sectionCount) return;
-    if (parsed.sections.length >= parsed.sectionCount) return;
+    if (!parsed.boardId || !boardPath) return;
+    if (parsed.sectionCount && parsed.sections.length >= parsed.sectionCount) return;
     const sourcePath = boardPath;
     const handler = 'www/[username]/[slug].js';
     const attempts = [
@@ -1571,6 +1661,9 @@
           board_id: parsed.boardId,
           section_id: section.id,
           field_set_key: 'react_grid_pin',
+          filter_section_pins: true,
+          sort: 'default',
+          layout: 'default',
           page_size: 25,
           redux_normalize_feed: true
         };
@@ -1619,7 +1712,10 @@
     if (!worked) return null;
     parsed.pins.forEach(function (pin) {
       if (!collected.has(pin.key)) {
-        collected.set(pin.key, Object.assign({}, pin, { sectionId: '', sectionTitle: '' }));
+        collected.set(pin.key, Object.assign({}, pin, {
+          sectionId: pin.sectionId || '',
+          sectionTitle: pin.sectionTitle || ''
+        }));
       }
     });
     return Array.from(collected.values());
@@ -1645,18 +1741,6 @@
       }) || boards[0] || null;
       const sourcePins = data.pins || {};
       if (board) {
-        const feed = data.feeds && data.feeds['boardfeed:' + board.id] ? data.feeds['boardfeed:' + board.id] : [];
-        feed.forEach(function (item) {
-          if (!item || item.type !== 'pin') return;
-          const mapped = mapPinterestPin(sourcePins[item.id]);
-          if (mapped) pins.push(mapped);
-        });
-        if (!pins.length) {
-          Object.keys(sourcePins).forEach(function (key) {
-            const mapped = mapPinterestPin(sourcePins[key]);
-            if (mapped) pins.push(mapped);
-          });
-        }
         boardPath = boardPathFromUrl(board.url);
         boardId = String(board.id || '');
         pinCount = Number(board.pin_count) || 0;
@@ -1675,13 +1759,71 @@
             addPinterestSection(sections, item);
           });
         });
-        Object.keys(resources.BoardFeedResource || {}).forEach(function (key) {
-          const entry = resources.BoardFeedResource[key];
-          if (!entry) return;
-          pinterestItems(entry.data).forEach(function (item) {
-            const mapped = mapPinterestPin(item);
+
+        const sectionById = new Map();
+        sections.forEach(function (section) {
+          if (section && section.id) sectionById.set(section.id, section);
+        });
+
+        const pushFeedPins = function (feed, sectionId) {
+          if (!Array.isArray(feed)) return;
+          const section = sectionId ? sectionById.get(String(sectionId)) : null;
+          feed.forEach(function (item) {
+            if (!item) return;
+            const source = item.type === 'pin' && item.id ? sourcePins[item.id] : item;
+            const mapped = mapPinterestPin(source);
+            if (!mapped) return;
+            if (sectionId) {
+              mapped.sectionId = String(sectionId);
+              mapped.sectionTitle = section ? section.title : '';
+            }
+            pins.push(mapped);
+          });
+        };
+
+        const sectionIdFromFeedKey = function (key) {
+          const text = String(key || '');
+          if (text.indexOf('boardfeed:') !== 0) return '';
+          const parts = text.split(':').slice(1).filter(Boolean);
+          for (let index = parts.length - 1; index >= 0; index -= 1) {
+            if (sectionById.has(parts[index])) return parts[index];
+          }
+          return '';
+        };
+
+        Object.keys(data.feeds || {}).forEach(function (key) {
+          pushFeedPins(data.feeds[key], sectionIdFromFeedKey(key));
+        });
+        if (!pins.length) {
+          Object.keys(sourcePins).forEach(function (key) {
+            const mapped = mapPinterestPin(sourcePins[key]);
             if (mapped) pins.push(mapped);
           });
+        }
+
+        const pushResourcePins = function (resource, key) {
+          if (!resource) return;
+          const sectionId = optionValueFromResourceKey(key, 'section_id');
+          const section = sectionId ? sectionById.get(sectionId) : null;
+          pinterestItems(resource.data).forEach(function (item) {
+            const source = item && item.id && !item.images && !item.image && sourcePins[item.id]
+              ? sourcePins[item.id]
+              : item;
+            const mapped = mapPinterestPin(source);
+            if (!mapped) return;
+            if (sectionId) {
+              mapped.sectionId = sectionId;
+              mapped.sectionTitle = section ? section.title : '';
+            }
+            pins.push(mapped);
+          });
+        };
+
+        Object.keys(resources.BoardFeedResource || {}).forEach(function (key) {
+          pushResourcePins(resources.BoardFeedResource[key], key);
+        });
+        Object.keys(resources.BoardSectionPinsResource || {}).forEach(function (key) {
+          pushResourcePins(resources.BoardSectionPinsResource[key], key);
         });
       }
       const resourceBoards = data.resources && data.resources.BoardResource;
@@ -1706,10 +1848,17 @@
       ? titleFromSlug(boardPath.split('/').filter(Boolean).pop())
       : (normalized.short ? 'pasta do pinterest' : titleFromSlug(normalized.key.split('/').pop()));
     const unique = [];
-    const seen = new Set();
+    const seen = new Map();
     pins.forEach(function (pin) {
-      if (seen.has(pin.key)) return;
-      seen.add(pin.key);
+      const existing = seen.get(pin.key);
+      if (existing) {
+        if (!existing.sectionId && pin.sectionId) {
+          existing.sectionId = pin.sectionId;
+          existing.sectionTitle = pin.sectionTitle || '';
+        }
+        return;
+      }
+      seen.set(pin.key, pin);
       unique.push(pin);
     });
     return {
@@ -2658,18 +2807,23 @@
 
   async function compressImage(blob, limit) {
     if (!blob) return null;
+    const original = { blob: blob, width: 0, height: 0 };
+    const type = String(blob.type || '');
+    const canFallback = blob.size <= 25 * 1024 * 1024;
+    // Keep animated GIFs (and vector art) intact instead of flattening them.
+    if (type === 'image/gif' || type === 'image/svg+xml') return original;
     let source = null;
     try {
       source = await createImageBitmap(blob);
     } catch (error) {
       source = await loadImageBlob(blob);
     }
-    if (!source) return null;
+    if (!source) return canFallback ? original : null;
     const width0 = source.width || (source.naturalWidth || 0);
     const height0 = source.height || (source.naturalHeight || 0);
     if (!width0 || !height0) {
       if (source.close) source.close();
-      return null;
+      return canFallback ? original : null;
     }
     const scale = Math.min(1, (limit || MAX_PIN_SIZE) / Math.max(width0, height0));
     const width = Math.max(1, Math.round(width0 * scale));
@@ -2685,7 +2839,7 @@
     const output = await new Promise(function (resolve) {
       canvas.toBlob(resolve, 'image/jpeg', 0.86);
     });
-    if (!output) return null;
+    if (!output) return canFallback ? original : null;
     return { blob: output, width: width, height: height };
   }
 
@@ -3048,7 +3202,11 @@
     const moveModal = document.getElementById('modal-mood-move');
     if (moveModal) {
       moveModal.addEventListener('click', function (event) {
-        if (event.target === moveModal) moveModal.classList.remove('open');
+        if (event.target === moveModal) {
+          moveModal.classList.remove('open');
+          movingPin = null;
+          movingFolder = null;
+        }
       });
     }
     const moveSave = document.getElementById('mood-move-save');
@@ -3057,6 +3215,7 @@
     if (moveCancel) moveCancel.addEventListener('click', function () {
       document.getElementById('modal-mood-move').classList.remove('open');
       movingPin = null;
+      movingFolder = null;
     });
 
     refresh().then(function () {

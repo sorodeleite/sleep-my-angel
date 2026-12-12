@@ -37,6 +37,12 @@
       return this.queue[this.index] || null;
     }
 
+    isLoopingCurrent() {
+      if (this.loop) return true;
+      const track = this.current();
+      return Boolean(track && track.loop);
+    }
+
     effectiveVolume() {
       return SMA.clamp(this.userVolume * this.fade, 0, 2);
     }
@@ -112,7 +118,7 @@
       });
 
       this.audio.addEventListener('ended', () => {
-        if (this.loop) {
+        if (this.isLoopingCurrent()) {
           this.audio.currentTime = 0;
           this.audio.play().catch(() => {});
           return;
@@ -246,6 +252,28 @@
       this.emit('player:queue', { queue: this.queue.slice(), index: this.index });
     }
 
+    moveQueueItem(fromIndex, toIndex) {
+      if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex)) return;
+      if (fromIndex <= this.index || toIndex <= this.index) return;
+      if (fromIndex < 0 || fromIndex >= this.queue.length) return;
+      if (toIndex < 0 || toIndex >= this.queue.length) return;
+      if (fromIndex === toIndex) return;
+      const item = this.queue.splice(fromIndex, 1)[0];
+      this.queue.splice(toIndex, 0, item);
+      this.emit('player:queue', { queue: this.queue.slice(), index: this.index });
+    }
+
+    setTrackLoop(queueIndex, value) {
+      if (!Number.isInteger(queueIndex) || queueIndex < 0 || queueIndex >= this.queue.length) return;
+      const track = this.queue[queueIndex];
+      if (!track) return;
+      track.loop = Boolean(value);
+      if (queueIndex === this.index) {
+        this.audio.loop = this.isLoopingCurrent();
+      }
+      this.emit('player:queue', { queue: this.queue.slice(), index: this.index });
+    }
+
     clearUpcoming() {
       this.queue = this.queue.slice(0, this.index + 1);
       this.emit('player:queue', { queue: this.queue.slice(), index: this.index });
@@ -310,7 +338,7 @@
 
       this.ensureAudioOutput();
       this.applyAudioVolume();
-      this.audio.loop = this.loop;
+      this.audio.loop = Boolean(this.loop || track.loop);
       this.audio.src = track.fileUrl;
       this.audio.play().catch(() => {
         this.handlePlaybackFailure();
@@ -444,7 +472,7 @@
 
     setLoop(value) {
       this.loop = Boolean(value);
-      this.audio.loop = this.loop;
+      this.audio.loop = this.isLoopingCurrent();
       this.emit('player:mode', { shuffle: this.shuffle, loop: this.loop });
     }
 

@@ -200,17 +200,29 @@ public class AppUpdaterPlugin extends Plugin {
     }
 
     private List<String> signingCertificates(PackageInfo info) throws Exception {
-        Signature[] signatures;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            if (info.signingInfo == null) throw new Exception("não foi possível verificar a assinatura do APK");
-            signatures = info.signingInfo.getApkContentsSigners();
-        } else {
+        Signature[] signatures = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && info.signingInfo != null) {
+            try {
+                signatures = info.signingInfo.getApkContentsSigners();
+            } catch (Exception error) {
+                signatures = null;
+            }
+            if (signatures == null || signatures.length == 0) {
+                try {
+                    signatures = info.signingInfo.getSigningCertificateHistory();
+                } catch (Exception error) {
+                    signatures = null;
+                }
+            }
+        }
+        // Some Android builds return null signingInfo for a downloaded archive even
+        // though the legacy signatures array is populated. Fall back to it so the
+        // pre-check does not block an otherwise valid update.
+        if ((signatures == null || signatures.length == 0) && info.signatures != null) {
             signatures = info.signatures;
         }
-        if (signatures == null || signatures.length == 0) {
-            throw new Exception("o APK não possui uma assinatura verificável");
-        }
         List<String> hashes = new ArrayList<>();
+        if (signatures == null || signatures.length == 0) return hashes;
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         for (Signature signature : signatures) {
             hashes.add(toHex(digest.digest(signature.toByteArray())));
@@ -225,11 +237,16 @@ public class AppUpdaterPlugin extends Plugin {
         return result.toString();
     }
 
+    @SuppressWarnings("deprecation")
+    private int signatureFlags() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ? PackageManager.GET_SIGNING_CERTIFICATES | PackageManager.GET_SIGNATURES
+                : PackageManager.GET_SIGNATURES;
+    }
+
     private PackageInfo archiveInfo(File file) throws Exception {
         PackageManager manager = getContext().getPackageManager();
-        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-                ? PackageManager.GET_SIGNING_CERTIFICATES
-                : PackageManager.GET_SIGNATURES;
+        int flags = signatureFlags();
         PackageInfo info = manager.getPackageArchiveInfo(file.getAbsolutePath(), flags);
         if (info == null) throw new Exception("o arquivo baixado não é um APK Android válido");
         if (!getContext().getPackageName().equals(info.packageName)) {
@@ -253,11 +270,15 @@ public class AppUpdaterPlugin extends Plugin {
         }
 
         PackageManager manager = getContext().getPackageManager();
-        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-                ? PackageManager.GET_SIGNING_CERTIFICATES
-                : PackageManager.GET_SIGNATURES;
+        int flags = signatureFlags();
         PackageInfo installed = manager.getPackageInfo(getContext().getPackageName(), flags);
-        if (!signingCertificates(installed).equals(signingCertificates(archive))) {
+        List<String> installedCerts = signingCertificates(installed);
+        List<String> archiveCerts = signingCertificates(archive);
+        // When a device cannot expose certificate bytes for the downloaded archive
+        // we let the Android installer do the final signature check instead of
+        // aborting the whole update here.
+        if (!installedCerts.isEmpty() && !archiveCerts.isEmpty()
+                && !installedCerts.equals(archiveCerts)) {
             throw new Exception("a assinatura do APK não corresponde à versão instalada");
         }
 

@@ -12,7 +12,7 @@
   const MAX_ZIP_ENTRIES = 5000;
   const MAX_ZIP_UNCOMPRESSED = 420 * 1024 * 1024;
   const MAX_IMPORT_IMAGES = 220;
-  const MAX_IMPORT_PAGES = 60;
+  const MAX_IMPORT_PAGES = 150;
   const MAX_PASTE_IMAGES = 12;
 
   const ACCEPTED_IMPORT = /\.(zip|html?|docx|md|txt)$/i;
@@ -145,6 +145,7 @@
     function safeUrl(raw, image) {
       const value = String(raw || '').trim();
       if (!value || /^\s*javascript:/i.test(value) || /^\s*vbscript:/i.test(value)) return '';
+      if (!image && value.indexOf('sma-page::') === 0) return value;
       if (image && /^data:image\/(?:png|jpeg|gif|webp|avif|bmp);base64,/i.test(value)) return value;
       try {
         const url = new URL(value, document.baseURI);
@@ -739,6 +740,15 @@
     if (!page) return;
     const mediaIds = Array.from(pageMediaIds(page));
     state.pages = state.pages.filter(function (p) { return p.id !== pageId; });
+    state.pages.forEach(function (p) {
+      if (p.parentId === pageId) {
+        if (page.parentId && state.pages.some(function (item) { return item.id === page.parentId; })) {
+          p.parentId = page.parentId;
+        } else {
+          delete p.parentId;
+        }
+      }
+    });
     mediaIds.forEach(function (mediaId) { deleteBlob(mediaId); });
     if (state.activePageId === pageId) {
       state.activePageId = state.pages[0].id;
@@ -918,7 +928,7 @@
   function buildImportPage(result, fallbackTitle) {
     const source = result.source || 'file';
     const title = String(result.title || fallbackTitle || 'script importado').replace(/\s+/g, ' ').trim().slice(0, 140);
-    return {
+    const page = {
       id: uid('page'),
       icon: sourceIcon(source),
       title: title || 'script importado',
@@ -927,6 +937,9 @@
       docHtml: sanitizeRichHtml(result.docHtml || ''),
       cards: []
     };
+    if (result.parentId) page.parentId = result.parentId;
+    if (result.sourcePath) page._sourcePath = result.sourcePath;
+    return page;
   }
 
   function normalizeZipPath(value) {
@@ -985,6 +998,111 @@
     if (!entry) return null;
     const buffer = await entry.async('arraybuffer');
     return new Blob([buffer], { type: mimeFromPath(entry.name) });
+  }
+
+  function zipPageTarget(htmlPath, href, byPath) {
+    const raw = String(href || '').trim();
+    if (!raw || /^(?:https?:|mailto:|tel:|data:|blob:|javascript:|#)/i.test(raw)) return '';
+    if (raw.indexOf('sma-page::') === 0) return '';
+    let decoded = raw.split('#')[0].split('?')[0];
+    try { decoded = decodeURIComponent(decoded); } catch (error) {}
+    if (!/\.html?$/i.test(decoded)) return '';
+    const baseDir = htmlPath && htmlPath.indexOf('/') >= 0 ? htmlPath.slice(0, htmlPath.lastIndexOf('/')) : '';
+    const candidates = [
+      resolveRelativePath(baseDir, decoded),
+      normalizeZipPath(decoded)
+    ];
+    for (const candidate of candidates) {
+      const key = candidate.toLowerCase();
+      if (byPath.has(key)) return key;
+    }
+    const base = normalizeZipPath(decoded).split('/').pop().toLowerCase();
+    for (const key of byPath.keys()) {
+      if (key.split('/').pop() === base) return key;
+    }
+    return '';
+  }
+
+  function rewriteZipPageLinks(htmlText, htmlPath, byPath) {
+    let doc;
+    try {
+      doc = new DOMParser().parseFromString(String(htmlText || ''), 'text/html');
+    } catch (error) {
+      return htmlText;
+    }
+    let changed = false;
+    Array.from(doc.querySelectorAll('a[href]')).forEach(function (anchor) {
+      const target = zipPageTarget(htmlPath, anchor.getAttribute('href'), byPath);
+      if (!target) return;
+      anchor.setAttribute('href', 'sma-page::' + encodeURIComponent(target));
+      changed = true;
+    });
+    if (!changed) return htmlText;
+    try {
+      return doc.documentElement.outerHTML;
+    } catch (error) {
+      return htmlText;
+    }
+  }
+
+  function decodePageToken(value) {
+    let decoded = String(value || '');
+    try { decoded = decodeURIComponent(decoded); } catch (error) {}
+    return decoded;
+  }
+
+  function linkImportedZipPages(pages) {
+    const byPath = new Map();
+    pages.forEach(function (page) {
+      if (page && page._sourcePath) byPath.set(page._sourcePath, page);
+    });
+    if (!byPath.size) {
+      pages.forEach(function (page) { if (page) delete page._sourcePath; });
+      return;
+    }
+    const parentOf = new Map();
+    pages.forEach(function (page) {
+      if (!page) return;
+      const html = String(page.docHtml || '');
+      const pattern = /href="sma-page::([^"]+)"/gi;
+      const seen = new Set();
+      let match;
+      while ((match = pattern.exec(html))) {
+        const targetPath = decodePageToken(match[1]);
+        const child = byPath.get(targetPath);
+        if (!child || child === page || seen.has(child.id)) continue;
+        seen.add(child.id);
+        if (!parentOf.has(child.id)) parentOf.set(child.id, page.id);
+      }
+      page.docHtml = html.replace(/href="sma-page::([^"]+)"/gi, function (whole, token) {
+        const targetPath = decodePageToken(token);
+        const target = byPath.get(targetPath);
+        if (!target) return whole;
+        return 'href="sma-page::' + encodeURIComponent(target.id) + '"';
+      });
+    });
+    const ancestors = function (pageId) {
+      const chain = new Set();
+      let current = parentOf.get(pageId);
+      while (current && !chain.has(current)) {
+        chain.add(current);
+        current = parentOf.get(current);
+      }
+      return chain;
+    };
+    parentOf.forEach(function (parentId, childId) {
+      if (parentId === childId) return;
+      if (ancestors(parentId).has(childId)) return;
+      const child = pages.find(function (page) { return page && page.id === childId; });
+      if (child) child.parentId = parentId;
+    });
+    pages.forEach(function (page) {
+      if (!page) return;
+      delete page._sourcePath;
+      if (page.parentId && !pages.some(function (item) { return item && item.id === page.parentId; })) {
+        delete page.parentId;
+      }
+    });
   }
 
   function detectHtmlSource(doc) {
@@ -1464,11 +1582,17 @@
       throw new Error('o zip não tem nenhuma página .html. exporte do notion como “HTML” ou do docs como “Página da Web”');
     }
 
+    const pageIndex = new Map();
+    htmlEntries.forEach(function (entry) {
+      pageIndex.set(normalizeZipPath(entry.name).toLowerCase(), entry);
+    });
+
     const results = [];
     const errors = [];
     for (const entry of htmlEntries) {
       try {
-        const text = await entry.async('text');
+        let text = await entry.async('text');
+        text = rewriteZipPageLinks(text, normalizeZipPath(entry.name), pageIndex);
         const result = await importHtmlText(text, {
           titleFallback: fileNameTitle(entry.name),
           resolveImage: async function (src) {
@@ -1477,6 +1601,7 @@
             return zipEntryBlob(imageEntry);
           }
         });
+        result.sourcePath = normalizeZipPath(entry.name).toLowerCase();
         results.push(result);
       } catch (error) {
         errors.push((entry.name.split('/').pop() || entry.name) + ': ' + (error.message || 'falhou'));
@@ -1505,8 +1630,10 @@
         summary.pages.push(page);
         summary.images += result.images || 0;
         summary.missing += result.missing || 0;
+        return page;
       } catch (error) {
         summary.errors.push(error.message || 'falhou ao montar a página');
+        return null;
       }
     }
 
@@ -1521,7 +1648,10 @@
       if (/\.zip$/i.test(name)) {
         try {
           const zipResult = await importZipFile(file);
+          const startIndex = summary.pages.length;
           zipResult.results.forEach(function (result) { acceptResult(result); });
+          const importedPages = summary.pages.slice(startIndex);
+          if (importedPages.length) linkImportedZipPages(importedPages);
           zipResult.errors.forEach(function (error) { summary.errors.push(error); });
         } catch (error) {
           summary.errors.push(name + ': ' + (error.message || 'não consegui abrir o zip'));
@@ -1651,6 +1781,33 @@
     if (trigger) trigger.setAttribute('aria-expanded', ui.addMenuOpen ? 'true' : 'false');
   }
 
+  function orderPagesForSidebar(pages) {
+    const ids = new Set(pages.map(function (page) { return page.id; }));
+    const children = new Map();
+    pages.forEach(function (page) {
+      const parent = page.parentId && ids.has(page.parentId) && page.parentId !== page.id ? page.parentId : '';
+      if (!children.has(parent)) children.set(parent, []);
+      children.get(parent).push(page);
+    });
+    const ordered = [];
+    const visited = new Set();
+    function walk(parentId, depth) {
+      (children.get(parentId) || []).forEach(function (page) {
+        if (visited.has(page.id)) return;
+        visited.add(page.id);
+        ordered.push({ page: page, depth: depth });
+        walk(page.id, depth + 1);
+      });
+    }
+    walk('', 0);
+    pages.forEach(function (page) {
+      if (visited.has(page.id)) return;
+      visited.add(page.id);
+      ordered.push({ page: page, depth: 0 });
+    });
+    return ordered;
+  }
+
   function renderSidebar() {
     const sidebar = root && root.querySelector('.scripts-sidebar');
     if (!sidebar) return;
@@ -1659,14 +1816,18 @@
       if (!q) return true;
       return (p.title || '').toLowerCase().includes(q) || (p.subtitle || '').toLowerCase().includes(q);
     });
+    const ordered = orderPagesForSidebar(list);
 
-    const items = list.length
-      ? list.map(function (page) {
+    const items = ordered.length
+      ? ordered.map(function (entry) {
+          const page = entry.page;
+          const depth = entry.depth;
           const isActive = page.id === state.activePageId;
           const subtitle = String(page.subtitle || '').trim();
-          return '<div class="scripts-page-item' + (isActive ? ' is-active' : '') + '" data-page-id="' + esc(page.id) + '">'
+          return '<div class="scripts-page-item' + (isActive ? ' is-active' : '') + (depth > 0 ? ' is-child' : '') + '" data-page-id="' + esc(page.id) + '" data-depth="' + depth + '"'
+            + (depth > 0 ? ' style="--page-depth:' + depth + '"' : '') + '>'
             + '  <button type="button" class="scripts-page-open" data-sc-act="open-page" data-page-id="' + esc(page.id) + '">'
-            + '    <span class="scripts-page-ico">' + esc(page.icon || '🦢') + '</span>'
+            + '    <span class="scripts-page-ico">' + esc(page.icon || (depth > 0 ? '↳' : '🦢')) + '</span>'
             + '    <span class="scripts-page-copy">'
             + '      <span class="scripts-page-name">' + esc(page.title || 'sem título') + '</span>'
             + '      <span class="scripts-page-sub">' + esc(subtitle || 'script vazio') + '</span>'
@@ -1897,6 +2058,17 @@
 
   function renderDocPanel(page) {
     const stats = pageStats(page);
+    const children = state.pages.filter(function (p) { return p.parentId === page.id; });
+    const parent = page.parentId ? state.pages.find(function (p) { return p.id === page.parentId; }) : null;
+    let subpages = '';
+    if (parent || children.length) {
+      subpages = '<div class="scripts-subpages">'
+        + (parent ? '<button type="button" class="scripts-subpage-chip is-parent" data-sc-act="open-page" data-page-id="' + esc(parent.id) + '"><span>↰</span>' + esc(parent.title || 'página anterior') + '</button>' : '')
+        + (children.length ? '<span class="scripts-subpages-label">páginas dentro desta</span>' + children.map(function (child) {
+            return '<button type="button" class="scripts-subpage-chip" data-sc-act="open-page" data-page-id="' + esc(child.id) + '"><span>' + esc(child.icon || '↳') + '</span>' + esc(child.title || 'sem título') + '</button>';
+          }).join('') : '')
+        + '</div>';
+    }
     return '<section class="scripts-doc-panel">'
       + '  <div class="scripts-panel-head">'
       + '    <div class="scripts-panel-title">'
@@ -1914,6 +2086,7 @@
       + '      <button type="button" class="scripts-doc-copy" data-sc-act="copy-doc" title="copiar o texto">copiar</button>'
       + '    </div>'
       + '  </div>'
+      + subpages
       + '  <div class="scripts-doc-editor" id="scripts-doc-editor" contenteditable="true" spellcheck="true" data-placeholder="escreva ou cole seu script aqui...">' + displayDocHtml(page.docHtml || '') + '</div>'
       + '  <div class="scripts-doc-foot">'
       + '    <span id="scripts-doc-stats">' + stats.images + (stats.images === 1 ? ' imagem' : ' imagens') + '</span>'
@@ -1966,7 +2139,7 @@
       + '    </div>'
       + '    <p class="scripts-modal-text">o texto e as imagens são mantidos. para vir tudo certinho, importe o arquivo exportado (não só o texto copiado).</p>'
       + '    <div class="scripts-import-tips">'
-      + '      <div class="scripts-import-tip"><strong>notion</strong><span>⋯ → exportar → <b>HTML</b> e envie o <b>.zip</b></span></div>'
+      + '      <div class="scripts-import-tip"><strong>notion</strong><span>⋯ → exportar → <b>HTML</b>, marque <b>incluir subpáginas</b> e envie o <b>.zip</b></span></div>'
       + '      <div class="scripts-import-tip"><strong>google docs</strong><span>arquivo → fazer download → <b>página da web (.zip)</b> ou <b>.docx</b></span></div>'
       + '    </div>'
       + '    <div class="scripts-dropzone" id="scripts-dropzone">'
@@ -2136,6 +2309,24 @@
           ui.importOpen = false;
           ui.importStatus = null;
           render();
+        }
+        return;
+      }
+
+      const internalLink = event.target.closest && event.target.closest('a[href^="sma-page::"]');
+      if (internalLink) {
+        event.preventDefault();
+        event.stopPropagation();
+        const targetId = decodePageToken(internalLink.getAttribute('href').slice('sma-page::'.length));
+        const target = state.pages.find(function (item) { return item.id === targetId; });
+        if (target) {
+          state.activePageId = target.id;
+          if (window.innerWidth <= 820) state.sidebarOpen = false;
+          saveNow();
+          render();
+          toast('abrindo “' + (target.title || 'script') + '”');
+        } else {
+          toast('essa página não está mais aqui');
         }
         return;
       }
