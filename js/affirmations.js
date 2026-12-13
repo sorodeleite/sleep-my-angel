@@ -1,6 +1,8 @@
 (function () {
   const SMA = window.SMA;
 
+  const CUSTOM_KEY = 'sma_affirmations_custom';
+
   const DEFAULTS = [
     {
       quote: 'Não peça a ninguém lá fora. A sua imaginação é Deus em ação. Ao deitar a cabeça no travesseiro, aceite plenamente a sensação de que o que você quer já existe.',
@@ -35,6 +37,13 @@
   let playlistCoverPreviewUrl = '';
   let affirmationVolume = SMA.readJSON('sma_affirmation_volume', 1);
 
+  function tr(pt, en, es) {
+    const lang = SMA.I18n && SMA.I18n.language ? SMA.I18n.language() : 'pt-BR';
+    if (lang === 'en') return en;
+    if (lang === 'es') return es;
+    return pt;
+  }
+
   function normalize(item) {
     return {
       quote: String(item.quote || '').trim(),
@@ -44,12 +53,19 @@
 
   function load() {
     const saved = SMA.readJSON('user_affirmations', null);
-    if (Array.isArray(saved) && saved.length > 0) {
+    const custom = SMA.readText(CUSTOM_KEY, '') === '1';
+    if (Array.isArray(saved) && (saved.length > 0 || custom)) {
       return saved.map(normalize).filter(function (item) {
         return item.quote.length > 0;
       });
     }
     return DEFAULTS.slice();
+  }
+
+  function saveQuotes() {
+    if (!SMA.writeJSON('user_affirmations', quotes)) return false;
+    SMA.writeText(CUSTOM_KEY, '1');
+    return true;
   }
 
   function loadPlaylists() {
@@ -99,7 +115,7 @@
 
     const defaultOption = document.createElement('option');
     defaultOption.value = '__default__';
-    defaultOption.textContent = 'voz padrão do aparelho';
+    defaultOption.textContent = tr('voz padrão do aparelho', 'device default voice', 'voz predeterminada del dispositivo');
     select.appendChild(defaultOption);
 
     options.forEach(function (voice) {
@@ -215,7 +231,7 @@
     if (window.SleepTTS) window.SleepTTS.stop();
     else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     if (elements.stop) elements.stop.hidden = true;
-    if (elements.status) elements.status.textContent = message || 'reprodução pausada';
+    if (elements.status) elements.status.textContent = message || tr('reprodução pausada', 'playback paused', 'reproducción pausada');
   }
 
   function updatePlaybackStatus() {
@@ -223,14 +239,14 @@
     const remaining = Math.max(0, Math.ceil((playback.endsAt - Date.now()) / 1000));
     const minutes = Math.floor(remaining / 60);
     const seconds = String(remaining % 60).padStart(2, '0');
-    elements.status.textContent = playback.name + ' · ' + minutes + ':' + seconds + ' restantes';
-    if (remaining <= 0) stopPlayback('sessão concluída · descanse no sentimento do desejo realizado');
+    elements.status.textContent = playback.name + ' · ' + minutes + ':' + seconds + tr(' restantes', ' remaining', ' restantes');
+    if (remaining <= 0) stopPlayback(tr('sessão concluída · descanse no sentimento do desejo realizado', 'session complete · rest in the feeling of the wish fulfilled', 'sesión terminada · descansa en el sentimiento del deseo cumplido'));
   }
 
   function playNext() {
     if (!playback) return;
     if (Date.now() >= playback.endsAt) {
-      stopPlayback('sessão concluída · descanse no sentimento do desejo realizado');
+      stopPlayback(tr('sessão concluída · descanse no sentimento do desejo realizado', 'session complete · rest in the feeling of the wish fulfilled', 'sesión terminada · descansa en el sentimiento del deseo cumplido'));
       return;
     }
     const item = playback.items[playback.index % playback.items.length];
@@ -241,7 +257,10 @@
     if (activeIndex >= 0) render();
     if (elements.status) {
       const remaining = Math.max(0, Math.ceil((playback.endsAt - Date.now()) / 1000));
-      elements.status.textContent = playback.name + ' · afirmação ' + (((playback.index - 1) % playback.items.length) + 1) + ' de ' + playback.items.length + ' · ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
+      const position = (((playback.index - 1) % playback.items.length) + 1);
+      const prefix = tr('afirmação ', 'affirmation ', 'afirmación ');
+      const of = tr(' de ', ' of ', ' de ');
+      elements.status.textContent = playback.name + ' · ' + prefix + position + of + playback.items.length + ' · ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
     }
     if (elements.speak && elements.speak.checked) {
       speak(item.quote, function () {
@@ -277,7 +296,7 @@
     if (!playlists.length) {
       const empty = document.createElement('p');
       empty.className = 'affirmation-playlists-empty';
-      empty.textContent = 'suas playlists salvas vão aparecer aqui';
+      empty.textContent = tr('suas playlists salvas vão aparecer aqui', 'your saved playlists will appear here', 'tus listas guardadas aparecerán aquí');
       elements.playlists.appendChild(empty);
       return;
     }
@@ -293,7 +312,9 @@
       const name = document.createElement('strong');
       name.textContent = playlist.name;
       const count = document.createElement('span');
-      count.textContent = playlist.items.length + (playlist.items.length === 1 ? ' afirmação' : ' afirmações');
+      count.textContent = playlist.items.length === 1
+        ? tr('1 afirmação', '1 affirmation', '1 afirmación')
+        : playlist.items.length + tr(' afirmações', ' affirmations', ' afirmaciones');
       meta.appendChild(cover);
       meta.appendChild(name);
       meta.appendChild(count);
@@ -302,7 +323,7 @@
       const changeCover = document.createElement('button');
       changeCover.type = 'button';
       changeCover.className = 'action-btn';
-      changeCover.textContent = '✎ capa';
+      changeCover.textContent = tr('✎ capa', '✎ cover', '✎ portada');
       changeCover.addEventListener('click', function () {
         const picker = elements.coverEdit;
         if (!picker) return;
@@ -312,13 +333,13 @@
       const play = document.createElement('button');
       play.type = 'button';
       play.className = 'btn-secondary';
-      play.textContent = '▶ repetir';
+      play.textContent = tr('▶ repetir', '▶ repeat', '▶ repetir');
       play.addEventListener('click', function () { startPlaylist(playlist); });
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'action-btn';
       remove.textContent = '×';
-      remove.setAttribute('aria-label', 'excluir playlist ' + playlist.name);
+      remove.setAttribute('aria-label', tr('excluir playlist ', 'delete playlist ', 'eliminar lista ') + playlist.name);
       remove.addEventListener('click', async function () {
         const removed = playlists.splice(index, 1)[0];
         if (!savePlaylists()) {
@@ -340,12 +361,24 @@
 
   function render() {
     if (!elements.quote || !elements.grid) return;
-    if (quotes.length === 0) quotes = DEFAULTS.slice();
     if (activeIndex < 0 || activeIndex >= quotes.length) activeIndex = 0;
     const current = quotes[activeIndex];
-    elements.quote.textContent = '“' + current.quote + '”';
-    if (elements.author) elements.author.textContent = current.author;
+    elements.quote.textContent = current ? '“' + current.quote + '”' : '';
+    if (elements.author) elements.author.textContent = current ? current.author : '';
     elements.grid.textContent = '';
+
+    if (!quotes.length) {
+      const empty = document.createElement('p');
+      empty.className = 'affirmations-empty';
+      empty.textContent = tr(
+        'nenhuma afirmação por aqui. crie a sua ou restaure as padrão ♡',
+        'no affirmations here yet. create your own or restore the defaults ♡',
+        'no hay afirmaciones aquí. crea la tuya o restaura las predeterminadas ♡'
+      );
+      elements.grid.appendChild(empty);
+      updateSelectedCount();
+      return;
+    }
 
     quotes.forEach(function (item, index) {
       const card = document.createElement('article');
@@ -361,7 +394,9 @@
       const select = document.createElement('button');
       select.type = 'button';
       select.className = 'action-btn affirmation-select-btn';
-      select.textContent = selectedQuotes.indexOf(index) >= 0 ? '✓ selecionada' : '+ playlist';
+      select.textContent = selectedQuotes.indexOf(index) >= 0
+        ? tr('✓ selecionada', '✓ selected', '✓ seleccionada')
+        : '+ playlist';
       select.setAttribute('aria-pressed', selectedQuotes.indexOf(index) >= 0 ? 'true' : 'false');
       select.addEventListener('click', function () {
         const position = selectedQuotes.indexOf(index);
@@ -370,10 +405,17 @@
         render();
         updateSelectedCount();
       });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'action-btn is-del';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', tr('excluir afirmação', 'delete affirmation', 'eliminar afirmación'));
+      remove.title = tr('excluir esta afirmação', 'delete this affirmation', 'eliminar esta afirmación');
+      remove.addEventListener('click', function () { deleteQuote(index); });
       const play = document.createElement('button');
       play.type = 'button';
       play.className = 'action-btn';
-      play.setAttribute('aria-label', 'ouvir afirmação');
+      play.setAttribute('aria-label', tr('ouvir afirmação', 'listen to affirmation', 'escuchar afirmación'));
       play.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
       play.addEventListener('click', function () {
         activeIndex = index;
@@ -381,6 +423,7 @@
         speak(item.quote);
       });
       actions.appendChild(select);
+      actions.appendChild(remove);
       actions.appendChild(play);
       footer.appendChild(author);
       footer.appendChild(actions);
@@ -391,16 +434,49 @@
     updateSelectedCount();
   }
 
-  function updateSelectedCount() {
-    if (elements.selectedCount) {
-      elements.selectedCount.textContent = selectedQuotes.length + (selectedQuotes.length === 1 ? ' afirmação selecionada' : ' afirmações selecionadas');
+  function deleteQuote(index) {
+    const removed = quotes[index];
+    if (!removed) return;
+    quotes.splice(index, 1);
+    selectedQuotes = [];
+    if (activeIndex >= quotes.length) activeIndex = Math.max(0, quotes.length - 1);
+    if (!saveQuotes()) {
+      quotes.splice(index, 0, removed);
+      SMA.toast(tr('não consegui excluir essa afirmação', 'could not delete this affirmation', 'no se pudo eliminar esta afirmación'), 'error');
+      return;
     }
+    if (playback) stopPlayback(tr('reprodução interrompida', 'playback stopped', 'reproducción interrumpida'));
+    render();
+    SMA.toast(tr('afirmação excluída', 'affirmation deleted', 'afirmación eliminada'));
+  }
+
+  function restoreDefaults() {
+    quotes = DEFAULTS.slice();
+    selectedQuotes = [];
+    activeIndex = 0;
+    if (!saveQuotes()) {
+      SMA.toast(tr('não consegui restaurar as afirmações', 'could not restore the affirmations', 'no se pudieron restaurar las afirmaciones'), 'error');
+      return;
+    }
+    if (playback) stopPlayback(tr('reprodução interrompida', 'playback stopped', 'reproducción interrumpida'));
+    render();
+    SMA.toast(tr('afirmações padrão restauradas ♡', 'default affirmations restored ♡', 'afirmaciones predeterminadas restauradas ♡'));
+  }
+
+  function updateSelectedCount() {
+    if (!elements.selectedCount) return;
+    const count = selectedQuotes.length;
+    elements.selectedCount.textContent = count === 0
+      ? tr('0 afirmações selecionadas', '0 affirmations selected', '0 afirmaciones seleccionadas')
+      : count === 1
+        ? tr('1 afirmação selecionada', '1 affirmation selected', '1 afirmación seleccionada')
+        : count + tr(' afirmações selecionadas', ' affirmations selected', ' afirmaciones seleccionadas');
   }
 
 
   async function savePlaylist() {
     if (!selectedQuotes.length) {
-      SMA.toast('selecione pelo menos uma afirmação');
+      SMA.toast(tr('selecione pelo menos uma afirmação', 'select at least one affirmation', 'selecciona al menos una afirmación'));
       return;
     }
     const nameInput = elements.playlistName;
@@ -443,7 +519,7 @@
     if (elements.coverPreview) { elements.coverPreview.hidden = true; elements.coverPreview.textContent = ''; }
     render();
     renderPlaylists();
-    SMA.toast('playlist guardada ♡');
+    SMA.toast(tr('playlist guardada ♡', 'playlist saved ♡', 'lista guardada ♡'));
   }
 
   function addAffirmation() {
@@ -451,7 +527,7 @@
     const authorInput = SMA.select('#affirmation-author-input');
     const text = textInput.value.trim();
     if (!text) {
-      SMA.toast('escreve a afirmação primeiro');
+      SMA.toast(tr('escreve a afirmação primeiro', 'write the affirmation first', 'escribe la afirmación primero'));
       textInput.focus();
       return;
     }
@@ -459,9 +535,9 @@
       quote: text,
       author: authorInput.value.trim() || 'Meu Eu Ideal'
     }));
-    if (!SMA.writeJSON('user_affirmations', quotes)) {
+    if (!saveQuotes()) {
       quotes.pop();
-      SMA.toast('não consegui salvar a afirmação. tente novamente', 'error');
+      SMA.toast(tr('não consegui salvar a afirmação. tente novamente', 'could not save the affirmation. try again', 'no se pudo guardar la afirmación. inténtalo de nuevo'), 'error');
       return;
     }
     activeIndex = quotes.length - 1;
@@ -469,7 +545,17 @@
     authorInput.value = '';
     SMA.select('#modal-affirmation').classList.remove('open');
     render();
-    SMA.toast('afirmação guardada ‧°');
+    SMA.toast(tr('afirmação guardada ‧°', 'affirmation saved ‧°', 'afirmación guardada ‧°'));
+  }
+
+  function refreshLanguage() {
+    if (!elements.grid) return;
+    getVoices();
+    render();
+    renderPlaylists();
+    if (!playback && elements.status) {
+      elements.status.textContent = tr('escolha uma playlist para começar', 'choose a playlist to get started', 'elige una lista para empezar');
+    }
   }
 
   async function init() {
@@ -578,6 +664,8 @@
       }, 50);
     });
 
+    SMA.select('#btn-restore-affirmations')?.addEventListener('click', restoreDefaults);
+
     SMA.select('#modal-cancel-affirmation')?.addEventListener('click', function () {
       SMA.select('#modal-affirmation').classList.remove('open');
     });
@@ -612,5 +700,5 @@
     }
   }
 
-  SMA.Affirmations = { init: init };
+  SMA.Affirmations = { init: init, refreshLanguage: refreshLanguage };
 })();
