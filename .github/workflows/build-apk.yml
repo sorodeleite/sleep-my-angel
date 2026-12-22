@@ -1,5 +1,7 @@
 name: Build Android APK
 
+# Rebuilds are also triggered when the private source is updated manually.
+
 on:
   push:
     branches:
