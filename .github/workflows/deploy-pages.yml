@@ -23,6 +23,7 @@ jobs:
         with:
           repository: sorodeleite/sleep-my-angel-private.
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          ref: main
 
       - name: Setup Node
         uses: actions/setup-node@v4
