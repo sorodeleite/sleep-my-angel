@@ -18,8 +18,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout private source
+        uses: actions/checkout@v7
+        with:
+          repository: sorodeleite/sleep-my-angel-private.
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
