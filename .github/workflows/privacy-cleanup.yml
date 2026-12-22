@@ -1,10 +1,6 @@
 name: One-time public source cleanup
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/privacy-cleanup.yml'
   workflow_dispatch:
     inputs:
       confirm:
@@ -21,7 +17,7 @@ concurrency:
 
 jobs:
   cleanup:
-    if: ${{ github.event_name == 'push' || inputs.confirm == 'PURGE-PUBLIC-SOURCE' }}
+    if: ${{ inputs.confirm == 'PURGE-PUBLIC-SOURCE' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout complete public history
@@ -31,11 +27,15 @@ jobs:
 
       - name: Replace public history, preserve releases, and remove old branches
         shell: bash
+        env:
+          PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: |
           set -euo pipefail
 
+          test -n "$PRIVATE_REPO_TOKEN"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${PRIVATE_REPO_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
 
           mkdir -p /tmp/public-keep/.github/workflows
           mkdir -p /tmp/public-keep/assets/readme-photos
@@ -47,17 +47,6 @@ jobs:
           cp assets/readme-photos/divider.png /tmp/public-keep/assets/readme-photos/
           cp assets/readme-photos/start_readme.png /tmp/public-keep/assets/readme-photos/
           cp assets/readme-photos/end.webp /tmp/public-keep/assets/readme-photos/
-
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("/tmp/public-keep/.github/workflows/build-apk.yml")
-          content = path.read_text(encoding="utf-8")
-          needle = "  build:\n    runs-on: ubuntu-latest\n"
-          replacement = "  build:\n    if: ${{ !contains(github.event.head_commit.message, '[privacy-cleanup]') }}\n    runs-on: ubuntu-latest\n"
-          if needle not in content:
-              raise SystemExit("Não foi possível proteger o build APK durante a limpeza.")
-          path.write_text(content.replace(needle, replacement, 1), encoding="utf-8")
-          PY
 
           git switch --orphan public-clean-root
           git rm -rf --cached . >/dev/null 2>&1 || true
@@ -72,7 +61,7 @@ jobs:
           git add assets/readme-photos/start_readme.png
           git add assets/readme-photos/end.webp
 
-          git commit --allow-empty -m "privacy: remove public source history [privacy-cleanup]"
+          git commit --allow-empty -m "privacy: remove public source history [skip ci]"
           git push --force origin HEAD:refs/heads/main
 
           git fetch --force origin '+refs/tags/*:refs/tags/*'
