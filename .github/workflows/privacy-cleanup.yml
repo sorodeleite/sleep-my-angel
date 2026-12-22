@@ -1,0 +1,107 @@
+name: One-time public source cleanup
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/privacy-cleanup.yml'
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type PURGE-PUBLIC-SOURCE to confirm the public history rewrite
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: public-source-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    if: ${{ github.event_name == 'push' || inputs.confirm == 'PURGE-PUBLIC-SOURCE' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout complete public history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Replace public history, preserve releases, and remove old branches
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          mkdir -p /tmp/public-keep/.github/workflows
+          mkdir -p /tmp/public-keep/assets/readme-photos
+
+          cp README.md PRIVACY.md .gitignore /tmp/public-keep/
+          cp .github/workflows/build-apk.yml /tmp/public-keep/.github/workflows/
+          cp .github/workflows/deploy-pages.yml /tmp/public-keep/.github/workflows/
+          cp .github/workflows/privacy-cleanup.yml /tmp/public-keep/.github/workflows/
+          cp assets/readme-photos/divider.png /tmp/public-keep/assets/readme-photos/
+          cp assets/readme-photos/start_readme.png /tmp/public-keep/assets/readme-photos/
+          cp assets/readme-photos/end.webp /tmp/public-keep/assets/readme-photos/
+
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("/tmp/public-keep/.github/workflows/build-apk.yml")
+          content = path.read_text(encoding="utf-8")
+          needle = "  build:\n    runs-on: ubuntu-latest\n"
+          replacement = "  build:\n    if: ${{ !contains(github.event.head_commit.message, '[privacy-cleanup]') }}\n    runs-on: ubuntu-latest\n"
+          if needle not in content:
+              raise SystemExit("Não foi possível proteger o build APK durante a limpeza.")
+          path.write_text(content.replace(needle, replacement, 1), encoding="utf-8")
+          PY
+
+          git switch --orphan public-clean-root
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          git clean -fdx
+
+          cp -a /tmp/public-keep/. .
+          git add README.md PRIVACY.md .gitignore
+          git add .github/workflows/build-apk.yml
+          git add .github/workflows/deploy-pages.yml
+          git add .github/workflows/privacy-cleanup.yml
+          git add assets/readme-photos/divider.png
+          git add assets/readme-photos/start_readme.png
+          git add assets/readme-photos/end.webp
+
+          git commit --allow-empty -m "privacy: remove public source history [privacy-cleanup]"
+          git push --force origin HEAD:refs/heads/main
+
+          git fetch --force origin '+refs/tags/*:refs/tags/*'
+          tag_count="$(git tag --list | wc -l | tr -d ' ')"
+          test "$tag_count" -eq 63
+
+          while IFS= read -r tag; do
+            git tag --force "$tag" HEAD
+          done < <(git tag --list)
+
+          git push --force origin --tags
+
+          while read -r sha ref; do
+            branch="${ref#refs/heads/}"
+            if [ "$branch" != "main" ]; then
+              git push origin --delete "$branch"
+            fi
+          done < <(git ls-remote --heads origin)
+
+          main_sha="$(git ls-remote origin refs/heads/main | awk '{print $1}')"
+          branch_count="$(git ls-remote --heads origin | wc -l | tr -d ' ')"
+          tag_count_after="$(git ls-remote --tags origin | awk '$2 !~ /\\^\\{\\}$/ {n++} END {print n+0}')"
+          bad_tags="$(git ls-remote --tags origin | awk -v main="$main_sha" '$2 !~ /\\^\\{\\}$/ && $1 != main {print $2}')"
+
+          test "$branch_count" -eq 1
+          test "$tag_count_after" -eq 63
+          test -z "$bad_tags"
+
+          echo "Public source cleanup completed."
+          echo "Main commit: $main_sha"
+          echo "Branches remaining: $branch_count"
+          echo "Release tags retained and redirected: $tag_count_after"
