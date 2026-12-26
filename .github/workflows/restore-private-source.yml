@@ -34,12 +34,12 @@ jobs:
           rsync -a --exclude='.git' --exclude='android/keystore/' --exclude='android/keystore.properties' ./ "$workdir/"
           cd "$workdir"
 
-          git init -b main
+          git init -b restore/public-main-snapshot
           git config user.name "sorodeleite"
           git config user.email "soprinholeve@gmail.com"
           git add -A
-          git commit -m "restore: recover Sleep My Angel private source"
+          git commit -m "restore: recover Sleep My Angel public source snapshot"
 
           git remote add origin "https://x-access-token:${PRIVATE_REPO_TOKEN}@github.com/sorodeleite/sleep-my-angel-private..git"
-          git push origin main
-          echo "Private source restored to main."
+          git push origin restore/public-main-snapshot
+          echo "Snapshot restored to private branch restore/public-main-snapshot."
