@@ -40,6 +40,6 @@ jobs:
           git add -A
           git commit -m "restore: recover Sleep My Angel private source"
 
-          git remote add origin "https://x-access-token:${PRIVATE_REPO_TOKEN}@github.com/sorodeleite/sleep-my-angel-private.git"
+          git remote add origin "https://x-access-token:${PRIVATE_REPO_TOKEN}@github.com/sorodeleite/sleep-my-angel-private..git"
           git push origin main
           echo "Private source restored to main."
