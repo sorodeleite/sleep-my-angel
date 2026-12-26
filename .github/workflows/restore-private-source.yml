@@ -1,0 +1,45 @@
+name: Restore private source
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type RESTORE-PRIVATE-SOURCE to confirm
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    if: ${{ inputs.confirm == 'RESTORE-PRIVATE-SOURCE' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout current source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Restore source into private repository
+        env:
+          PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$PRIVATE_REPO_TOKEN"
+
+          workdir="$(mktemp -d)"
+          rsync -a --exclude='.git' --exclude='android/keystore/' --exclude='android/keystore.properties' ./ "$workdir/"
+          cd "$workdir"
+
+          git init -b main
+          git config user.name "sorodeleite"
+          git config user.email "soprinholeve@gmail.com"
+          git add -A
+          git commit -m "restore: recover Sleep My Angel private source"
+
+          git remote add origin "https://x-access-token:${PRIVATE_REPO_TOKEN}@github.com/sorodeleite/sleep-my-angel-private.git"
+          git push origin main
+          echo "Private source restored to main."
