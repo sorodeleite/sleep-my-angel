@@ -67,7 +67,7 @@ jobs:
         with:
           repository: sorodeleite/sleep-my-angel-private.
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
-          ref: docs/privacy-policy
+          ref: integration/restored-source
 
       - name: Isolate beta application ID
         run: |
@@ -76,14 +76,29 @@ jobs:
           import json
           from pathlib import Path
 
+          import re
+
           beta_id = "com.u3unicornios.sleepmyangel.youtubetest"
+          package = json.loads(Path("package.json").read_text())
+          version = package["version"]
+          match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)-beta\.(\d+)", version)
+          if not match:
+              raise SystemExit(f"Versão beta inválida: {version}")
+          major, minor, patch, beta = map(int, match.groups())
+          version_code = major * 10000 + minor * 100 + beta
+
           config = Path("capacitor.config.json")
           data = json.loads(config.read_text())
           data["appId"] = beta_id
+          data["appName"] = "sleep my angel beta"
           config.write_text(json.dumps(data, indent=2) + "\n")
 
           gradle = Path("android/app/build.gradle")
           text = gradle.read_text()
+          text, version_code_count = re.subn(r"versionCode\s+\d+", f"versionCode {version_code}", text, count=1)
+          text, version_name_count = re.subn(r'versionName\s+"[^"]+"', f'versionName "{version}"', text, count=1)
+          if version_code_count != 1 or version_name_count != 1:
+              raise SystemExit("Falha ao sincronizar versão Android com package.json")
           # Keep namespace aligned with the existing Java package so R resolves.
           expected_namespace = 'namespace = "com.u3unicornios.sleepmyangel"'
           text = text.replace('applicationId "com.u3unicornios.sleepmyangel"', f'applicationId "{beta_id}"')
@@ -98,10 +113,14 @@ jobs:
 
           # Confirma os valores finais antes de continuar o build.
           assert json.loads(config.read_text())["appId"] == beta_id
+          assert json.loads(config.read_text())["appName"] == "sleep my angel beta"
           assert expected_namespace in gradle.read_text()
           assert expected_application_id in gradle.read_text()
+          assert f"versionCode {version_code}" in gradle.read_text()
+          assert f'versionName "{version}"' in gradle.read_text()
           PY
           grep -q '"appId": "com.u3unicornios.sleepmyangel.youtubetest"' capacitor.config.json
+          grep -q '"appName": "sleep my angel beta"' capacitor.config.json
           grep -q 'namespace = "com.u3unicornios.sleepmyangel"' android/app/build.gradle
           grep -q 'applicationId "com.u3unicornios.sleepmyangel.youtubetest"' android/app/build.gradle
 
@@ -247,9 +266,14 @@ jobs:
         if: github.event_name != 'pull_request'
         run: cp android/app/build/outputs/apk/release/app-release.apk sleep-my-angel.apk
 
-      - name: Verify signature
+      - name: Verify beta package ID and signature
         if: github.event_name != 'pull_request'
         run: |
+          set -euo pipefail
+          APKANALYZER=$(find "$ANDROID_HOME" -name apkanalyzer -type f | sort -V | tail -1)
+          PACKAGE_ID=$("$APKANALYZER" manifest application-id sleep-my-angel.apk)
+          echo "APK applicationId: $PACKAGE_ID"
+          test "$PACKAGE_ID" = "com.u3unicornios.sleepmyangel.youtubetest"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs sleep-my-angel.apk
 
@@ -291,7 +315,7 @@ jobs:
 
             continue fazendo backups regulares antes de testar versões beta.
           files: sleep-my-angel.apk
-          prerelease: false
-          make_latest: true
+          prerelease: true
+          make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
