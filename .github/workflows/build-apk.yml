@@ -84,17 +84,14 @@ jobs:
 
           gradle = Path("android/app/build.gradle")
           text = gradle.read_text()
-          text = text.replace('namespace = "com.u3unicornios.sleepmyangel"', f'namespace = "{beta_id}"')
+          # Keep namespace aligned with the existing Java package so R resolves.
+          expected_namespace = 'namespace = "com.u3unicornios.sleepmyangel"'
           text = text.replace('applicationId "com.u3unicornios.sleepmyangel"', f'applicationId "{beta_id}"')
-
-          expected_namespace = f'namespace = "{beta_id}"'
           expected_application_id = f'applicationId "{beta_id}"'
           if expected_namespace not in text:
-              raise SystemExit("Falha: namespace do beta não foi isolado")
+              raise SystemExit("Falha: namespace Android original não encontrado")
           if expected_application_id not in text:
               raise SystemExit("Falha: applicationId do beta não foi isolado")
-          if 'namespace = "com.u3unicornios.sleepmyangel"' in text:
-              raise SystemExit("Falha: namespace original permaneceu no Gradle")
           if 'applicationId "com.u3unicornios.sleepmyangel"' in text:
               raise SystemExit("Falha: applicationId original permaneceu no Gradle")
           gradle.write_text(text)
@@ -105,7 +102,7 @@ jobs:
           assert expected_application_id in gradle.read_text()
           PY
           grep -q '"appId": "com.u3unicornios.sleepmyangel.youtubetest"' capacitor.config.json
-          grep -q 'namespace = "com.u3unicornios.sleepmyangel.youtubetest"' android/app/build.gradle
+          grep -q 'namespace = "com.u3unicornios.sleepmyangel"' android/app/build.gradle
           grep -q 'applicationId "com.u3unicornios.sleepmyangel.youtubetest"' android/app/build.gradle
 
       - name: Set up JDK
