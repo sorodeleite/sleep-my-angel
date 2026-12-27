@@ -37,6 +37,8 @@ jobs:
           git -C private-source config user.email "soprinholeve@gmail.com"
 
       - name: Overlay public source while preserving private credentials
+        env:
+          PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
