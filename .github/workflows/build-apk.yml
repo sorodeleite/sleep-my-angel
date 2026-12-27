@@ -69,6 +69,30 @@ jobs:
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           ref: main
 
+      - name: Isolate beta application ID
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          beta_id = "com.u3unicornios.sleepmyangel.youtubetest"
+          config = Path("capacitor.config.json")
+          data = json.loads(config.read_text())
+          data["appId"] = beta_id
+          config.write_text(json.dumps(data, indent=2) + "\\n")
+
+          gradle = Path("android/app/build.gradle")
+          text = gradle.read_text()
+          text = text.replace('namespace = "com.u3unicornios.sleepmyangel"', f'namespace = "{beta_id}"')
+          text = text.replace('applicationId "com.u3unicornios.sleepmyangel"', f'applicationId "{beta_id}"')
+          if beta_id not in text or 'applicationId "com.u3unicornios.sleepmyangel"' in text:
+              raise SystemExit("Falha ao isolar applicationId beta")
+          gradle.write_text(text)
+          PY
+          grep -q 'com.u3unicornios.sleepmyangel.youtubetest' capacitor.config.json
+          grep -q 'applicationId "com.u3unicornios.sleepmyangel.youtubetest"' android/app/build.gradle
+
       - name: Set up JDK
         uses: actions/setup-java@v6
         with:
