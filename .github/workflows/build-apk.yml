@@ -80,7 +80,7 @@ jobs:
           config = Path("capacitor.config.json")
           data = json.loads(config.read_text())
           data["appId"] = beta_id
-          config.write_text(json.dumps(data, indent=2) + "\\n")
+          config.write_text(json.dumps(data, indent=2) + "\n")
 
           gradle = Path("android/app/build.gradle")
           text = gradle.read_text()
