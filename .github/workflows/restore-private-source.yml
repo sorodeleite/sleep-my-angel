@@ -15,31 +15,42 @@ jobs:
   restore:
     if: ${{ inputs.confirm == 'RESTORE-PRIVATE-SOURCE' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - name: Checkout current source
+      - name: Checkout public source
         uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 1
+          path: public-source
 
-      - name: Restore source into private repository
+      - name: Checkout private integration branch
         env:
           PRIVATE_REPO_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
           test -n "$PRIVATE_REPO_TOKEN"
+          auth="$(printf 'x-access-token:%s' "$PRIVATE_REPO_TOKEN" | base64 -w0)"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" clone --branch integration/restored-source --single-branch https://github.com/sorodeleite/sleep-my-angel-private..git private-source
+          git -C private-source config user.name "sorodeleite"
+          git -C private-source config user.email "soprinholeve@gmail.com"
 
-          workdir="$(mktemp -d)"
-          rsync -a --exclude='.git' --exclude='android/keystore/' --exclude='android/keystore.properties' ./ "$workdir/"
-          cd "$workdir"
-
-          git init -b restore/public-main-snapshot
-          git config user.name "sorodeleite"
-          git config user.email "soprinholeve@gmail.com"
+      - name: Overlay public source while preserving private credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          rsync -a public-source/ private-source/ \
+            --exclude='.git/' \
+            --exclude='android/keystore/' \
+            --exclude='android/keystore.properties'
+          cd private-source
           git add -A
-          git commit -m "restore: recover Sleep My Angel public source snapshot"
-
-          git remote add origin "https://x-access-token:${PRIVATE_REPO_TOKEN}@github.com/sorodeleite/sleep-my-angel-private..git"
-          git push origin restore/public-main-snapshot
-          echo "Snapshot restored to private branch restore/public-main-snapshot."
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+          git commit -m "sync: integrate restored public Sleep My Angel source"
+          cd ..
+          auth="$(printf 'x-access-token:%s' "$PRIVATE_REPO_TOKEN" | base64 -w0)"
+          git -C private-source -c "http.extraheader=AUTHORIZATION: basic $auth" push origin integration/restored-source
