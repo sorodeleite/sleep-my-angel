@@ -1811,6 +1811,7 @@ body {
     height: 44px;
     padding: 0 16px;
     padding-top: env(safe-area-inset-top, 0);
+  padding-bottom: env(safe-area-inset-bottom, 0);
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
