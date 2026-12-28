@@ -256,7 +256,7 @@ jobs:
         if: github.event_name != 'pull_request'
         run: cp android/app/build/outputs/apk/release/app-release.apk sleep-my-angel.apk
 
-      - name: Verify beta package ID and signature
+      - name: Verify original public package ID and signature
         if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
