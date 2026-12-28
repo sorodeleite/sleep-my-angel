@@ -3924,9 +3924,31 @@ body {
 
 .reader-bottom input[type="range"] {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   accent-color: #8a5c45;
-  height: 4px;
+  height: 28px;
+  padding: 0;
   cursor: pointer;
+  touch-action: pan-x;
+}
+.reader-bottom input[type="range"]::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+}
+.reader-bottom input[type="range"]::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -6.5px;
+}
+.reader-bottom input[type="range"]::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+}
+.reader-bottom input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
 }
 
 #reader-page-label {
