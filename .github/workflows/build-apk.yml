@@ -69,19 +69,18 @@ jobs:
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           ref: integration/restored-source
 
-      - name: Isolate beta application ID
+      - name: Configure original public application ID
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json
           from pathlib import Path
-
           import re
 
-          beta_id = "com.u3unicornios.sleepmyangel.youtubetest"
+          original_id = "com.u3unicornios.sleepmyangel"
           package = json.loads(Path("package.json").read_text())
           version = package["version"]
-          match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)-beta\.(\d+)", version)
+          match = re.fullmatch(r"(\\d+)\\.(\\d+)\\.(\\d+)-beta\\.(\\d+)", version)
           if not match:
               raise SystemExit(f"Versão beta inválida: {version}")
           major, minor, patch, beta = map(int, match.groups())
@@ -89,40 +88,31 @@ jobs:
 
           config = Path("capacitor.config.json")
           data = json.loads(config.read_text())
-          data["appId"] = beta_id
-          data["appName"] = "sleep my angel beta"
-          config.write_text(json.dumps(data, indent=2) + "\n")
+          data["appId"] = original_id
+          data["appName"] = "sleep my angel"
+          config.write_text(json.dumps(data, indent=2) + "\\n")
 
           gradle = Path("android/app/build.gradle")
           text = gradle.read_text()
-          text, version_code_count = re.subn(r"versionCode\s+\d+", f"versionCode {version_code}", text, count=1)
-          text, version_name_count = re.subn(r'versionName\s+"[^"]+"', f'versionName "{version}"', text, count=1)
+          text, version_code_count = re.subn(r"versionCode\\s+\\d+", f"versionCode {version_code}", text, count=1)
+          text, version_name_count = re.subn(r'versionName\\s+"[^"]+"', f'versionName "{version}"', text, count=1)
           if version_code_count != 1 or version_name_count != 1:
               raise SystemExit("Falha ao sincronizar versão Android com package.json")
-          # Keep namespace aligned with the existing Java package so R resolves.
-          expected_namespace = 'namespace = "com.u3unicornios.sleepmyangel"'
-          text = text.replace('applicationId "com.u3unicornios.sleepmyangel"', f'applicationId "{beta_id}"')
-          expected_application_id = f'applicationId "{beta_id}"'
-          if expected_namespace not in text:
+          text = re.sub(r'applicationId\\s+"[^"]+"', f'applicationId "{original_id}"', text, count=1)
+          if 'namespace = "com.u3unicornios.sleepmyangel"' not in text:
               raise SystemExit("Falha: namespace Android original não encontrado")
-          if expected_application_id not in text:
-              raise SystemExit("Falha: applicationId do beta não foi isolado")
-          if 'applicationId "com.u3unicornios.sleepmyangel"' in text:
-              raise SystemExit("Falha: applicationId original permaneceu no Gradle")
+          if f'applicationId "{original_id}"' not in text:
+              raise SystemExit("Falha: applicationId público não foi configurado")
           gradle.write_text(text)
 
-          # Confirma os valores finais antes de continuar o build.
-          assert json.loads(config.read_text())["appId"] == beta_id
-          assert json.loads(config.read_text())["appName"] == "sleep my angel beta"
-          assert expected_namespace in gradle.read_text()
-          assert expected_application_id in gradle.read_text()
+          assert json.loads(config.read_text())["appId"] == original_id
+          assert json.loads(config.read_text())["appName"] == "sleep my angel"
           assert f"versionCode {version_code}" in gradle.read_text()
           assert f'versionName "{version}"' in gradle.read_text()
           PY
-          grep -q '"appId": "com.u3unicornios.sleepmyangel.youtubetest"' capacitor.config.json
-          grep -q '"appName": "sleep my angel beta"' capacitor.config.json
-          grep -q 'namespace = "com.u3unicornios.sleepmyangel"' android/app/build.gradle
-          grep -q 'applicationId "com.u3unicornios.sleepmyangel.youtubetest"' android/app/build.gradle
+          grep -q '"appId": "com.u3unicornios.sleepmyangel"' capacitor.config.json
+          grep -q '"appName": "sleep my angel"' capacitor.config.json
+          grep -q 'applicationId "com.u3unicornios.sleepmyangel"' android/app/build.gradle
 
       - name: Set up JDK
         uses: actions/setup-java@v6
@@ -273,7 +263,7 @@ jobs:
           APKANALYZER=$(find "$ANDROID_HOME" -name apkanalyzer -type f | sort -V | tail -1)
           PACKAGE_ID=$("$APKANALYZER" manifest application-id sleep-my-angel.apk)
           echo "APK applicationId: $PACKAGE_ID"
-          test "$PACKAGE_ID" = "com.u3unicornios.sleepmyangel.youtubetest"
+          test "$PACKAGE_ID" = "com.u3unicornios.sleepmyangel"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs sleep-my-angel.apk
 
