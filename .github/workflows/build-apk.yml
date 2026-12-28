@@ -232,6 +232,30 @@ jobs:
       - name: Build web assets
         run: node scripts/build.js
 
+      - name: Verify built-in Neville EPUB bundled
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import zipfile
+          from pathlib import Path
+          manifest = json.loads(Path('www/assets/books/manifest.json').read_text())
+          book_id = 'book-quase-todas-as-palestras-de-neville'
+          book = next((item for item in manifest.get('books', []) if item.get('id') == book_id), None)
+          if not book:
+              raise SystemExit('EPUB ausente no manifesto da biblioteca empacotada')
+          epub = Path('www') / book['file']
+          if not epub.is_file() or epub.stat().st_size < 100000:
+              raise SystemExit(f'EPUB não foi empacotado ou está vazio: {epub}')
+          with zipfile.ZipFile(epub) as archive:
+              bad = archive.testzip()
+              if bad:
+                  raise SystemExit(f'EPUB corrompido: {bad}')
+              if 'META-INF/container.xml' not in archive.namelist():
+                  raise SystemExit('arquivo não tem estrutura EPUB válida')
+          print(f'EPUB confirmado no build: {epub} ({epub.stat().st_size} bytes)')
+          PY
+
       - name: Check meditations bundled
         run: |
           count=$(find www/audios/meditacao -name '*.m4a' | wc -l)
