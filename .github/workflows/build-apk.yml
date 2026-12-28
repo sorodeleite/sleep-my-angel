@@ -80,7 +80,7 @@ jobs:
           original_id = "com.u3unicornios.sleepmyangel"
           package = json.loads(Path("package.json").read_text())
           version = package["version"]
-          match = re.fullmatch(r"(\\d+)\\.(\\d+)\\.(\\d+)-beta\\.(\\d+)", version)
+          match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)-beta\.(\d+)", version)
           if not match:
               raise SystemExit(f"Versão beta inválida: {version}")
           major, minor, patch, beta = map(int, match.groups())
@@ -90,15 +90,15 @@ jobs:
           data = json.loads(config.read_text())
           data["appId"] = original_id
           data["appName"] = "sleep my angel"
-          config.write_text(json.dumps(data, indent=2) + "\\n")
+          config.write_text(json.dumps(data, indent=2) + "\n")
 
           gradle = Path("android/app/build.gradle")
           text = gradle.read_text()
-          text, version_code_count = re.subn(r"versionCode\\s+\\d+", f"versionCode {version_code}", text, count=1)
-          text, version_name_count = re.subn(r'versionName\\s+"[^"]+"', f'versionName "{version}"', text, count=1)
+          text, version_code_count = re.subn(r"versionCode\s+\d+", f"versionCode {version_code}", text, count=1)
+          text, version_name_count = re.subn(r'versionName\s+"[^"]+"', f'versionName "{version}"', text, count=1)
           if version_code_count != 1 or version_name_count != 1:
               raise SystemExit("Falha ao sincronizar versão Android com package.json")
-          text = re.sub(r'applicationId\\s+"[^"]+"', f'applicationId "{original_id}"', text, count=1)
+          text = re.sub(r'applicationId\s+"[^"]+"', f'applicationId "{original_id}"', text, count=1)
           if 'namespace = "com.u3unicornios.sleepmyangel"' not in text:
               raise SystemExit("Falha: namespace Android original não encontrado")
           if f'applicationId "{original_id}"' not in text:
