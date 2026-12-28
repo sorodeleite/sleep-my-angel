@@ -37,7 +37,7 @@ import java.util.concurrent.Executors;
 
 @CapacitorPlugin(name = "AppUpdater")
 public class AppUpdaterPlugin extends Plugin {
-    private static final String RELEASES_API = "https://api.github.com/repos/sorodeleite/sleep-my-angel/releases/latest";
+    private static final String RELEASES_API = "https://api.github.com/repos/sorodeleite/sleep-my-angel/releases?per_page=100";
     private static final String UPDATE_DIR = "updates";
     private static final String APK_NAME = "sleep-my-angel.apk";
     private static final String VERSION_NAME = "downloaded-version.txt";
@@ -329,40 +329,50 @@ public class AppUpdaterPlugin extends Plugin {
                     }
                     body = buffer.toString("UTF-8");
                 }
-                JSONObject release = new JSONObject(body);
-                if (release.optBoolean("draft", false)) {
-                    call.reject("a versão mais recente ainda é um rascunho");
-                    return;
-                }
-                String tagCandidate = release.optString("tag_name", "").trim();
-                String candidateVersion = tagCandidate.replaceFirst("^[vV]", "");
-                if (candidateVersion.isEmpty()) {
-                    call.reject("a release mais recente não possui uma versão válida");
-                    return;
-                }
-                JSONArray assets = release.optJSONArray("assets");
-                if (assets == null) {
-                    call.reject("a release mais recente ainda não possui arquivos");
-                    return;
-                }
+                JSONArray releases = new JSONArray(body);
+                JSONObject release = null;
                 String apkUrl = "";
                 String apkDigest = "";
-                for (int assetIndex = 0; assetIndex < assets.length(); assetIndex += 1) {
-                    JSONObject asset = assets.getJSONObject(assetIndex);
-                    if (!asset.optString("name", "").equalsIgnoreCase("sleep-my-angel.apk")) continue;
-                    String candidateUrl = asset.optString("browser_download_url", "");
-                    String candidateDigest = asset.optString("digest", "");
-                    if (!candidateDigest.matches("(?i)^sha256:[a-f0-9]{64}$")) continue;
-                    try {
-                        validateReleaseAssetUrl(candidateUrl);
-                        apkUrl = candidateUrl;
-                        apkDigest = candidateDigest.substring("sha256:".length());
+
+                // The beta app must track beta releases, not GitHub's "latest"
+                // stable release endpoint. Releases are returned newest-first.
+                for (int releaseIndex = 0; releaseIndex < releases.length(); releaseIndex += 1) {
+                    JSONObject candidateRelease = releases.getJSONObject(releaseIndex);
+                    if (candidateRelease.optBoolean("draft", false) ||
+                            !candidateRelease.optBoolean("prerelease", false)) continue;
+
+                    String candidateTag = candidateRelease.optString("tag_name", "").trim();
+                    String candidateVersion = candidateTag.replaceFirst("^[vV]", "");
+                    if (!candidateVersion.matches("\\d+\\.\\d+\\.\\d+-beta\\.\\d+")) continue;
+
+                    JSONArray candidateAssets = candidateRelease.optJSONArray("assets");
+                    if (candidateAssets == null) continue;
+                    String candidateApkUrl = "";
+                    String candidateApkDigest = "";
+                    for (int assetIndex = 0; assetIndex < candidateAssets.length(); assetIndex += 1) {
+                        JSONObject asset = candidateAssets.getJSONObject(assetIndex);
+                        if (!asset.optString("name", "").equalsIgnoreCase("sleep-my-angel.apk")) continue;
+                        String assetUrl = asset.optString("browser_download_url", "");
+                        String assetDigest = asset.optString("digest", "");
+                        if (!assetDigest.matches("(?i)^sha256:[a-f0-9]{64}$")) continue;
+                        try {
+                            validateReleaseAssetUrl(assetUrl);
+                            candidateApkUrl = assetUrl;
+                            candidateApkDigest = assetDigest.substring("sha256:".length());
+                            break;
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    if (!candidateApkUrl.isEmpty()) {
+                        release = candidateRelease;
+                        apkUrl = candidateApkUrl;
+                        apkDigest = candidateApkDigest;
                         break;
-                    } catch (Exception ignored) {
                     }
                 }
-                if (apkUrl.isEmpty()) {
-                    call.reject("a release mais recente ainda não possui APK com hash SHA-256 válido");
+
+                if (release == null || apkUrl.isEmpty()) {
+                    call.reject("não encontrei uma beta publicada com APK e hash SHA-256 válido");
                     return;
                 }
                 String tag = release.optString("tag_name", "").trim();
