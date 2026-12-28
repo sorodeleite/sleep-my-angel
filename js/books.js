@@ -1557,7 +1557,32 @@
     if (el.tocButton) el.tocButton.hidden = !hasItems;
   }
 
+  function flushReaderProgress() {
+    if (!reader) return;
+    try {
+      if (reader.type === 'epub' && reader.rendition) {
+        const location = reader.rendition.currentLocation();
+        if (location && location.start && location.start.cfi) {
+          let percent = Number(location.start.percentage) * 100;
+          if (!Number.isFinite(percent) && reader.book && reader.book.locations && reader.book.locations.length()) {
+            percent = (reader.book.locations.percentageFromCfi(location.start.cfi) || 0) * 100;
+          }
+          saveProgress({ id: reader.id }, Number.isFinite(percent) ? percent : currentPercent(), { cfi: location.start.cfi });
+        }
+      } else if (reader.type === 'pdf' && reader.pages) {
+        saveProgress({ id: reader.id }, (reader.page / reader.pages) * 100, { page: reader.page, mode: reader.mode || 'page' });
+      } else if (reader.type === 'text' && el.view) {
+        const max = el.view.scrollHeight - el.view.clientHeight;
+        const percent = max > 0 ? (el.view.scrollTop / max) * 100 : 0;
+        saveProgress({ id: reader.id }, percent, { scroll: Math.round(el.view.scrollTop), mode: reader.mode || 'text' });
+      }
+    } catch (error) {
+      // Keep the last successfully saved position if the reader is still settling.
+    }
+  }
+
   function closeReader() {
+    flushReaderProgress();
     if (!reader) {
       el.overlay.hidden = true;
       document.body.classList.remove('reader-open');
@@ -1724,6 +1749,9 @@
     }, 120);
     loadToc(epubBook, rendition);
     epubBook.locations.generate(1200).then(function () {
+      if (reader && reader.id === book.id && Number.isFinite(reader.pendingSeekPercent)) {
+        seekReader(reader.pendingSeekPercent);
+      }
       setTimeout(function () {
         try {
           reportLocation(rendition.currentLocation());
@@ -1951,10 +1979,18 @@
       if (canvas) renderPdfPage(canvas);
       return;
     }
-    if (reader.type === 'epub' && reader.book && reader.book.locations && reader.book.locations.length()) {
+    if (reader.type === 'epub' && reader.book && reader.rendition) {
+      const locations = reader.book.locations;
+      if (!locations || !locations.length()) {
+        reader.pendingSeekPercent = SMA.clamp(Number(value) || 0, 0, 100);
+        return;
+      }
       const fraction = SMA.clamp(Number(value) / 100, 0, 1);
-      const cfi = reader.book.locations.cfiFromPercentage(fraction);
-      if (cfi) reader.rendition.display(cfi);
+      const cfi = locations.cfiFromPercentage(fraction);
+      if (cfi) {
+        reader.pendingSeekPercent = null;
+        reader.rendition.display(cfi);
+      }
     }
   }
 
@@ -2011,6 +2047,10 @@
       if (reader) chooseCover(reader.id);
     });
     el.progress.addEventListener('input', function () {
+      const value = SMA.clamp(Number(el.progress.value) || 0, 0, 100);
+      if (el.progressLabel) el.progressLabel.textContent = Math.round(value) + '%';
+    });
+    el.progress.addEventListener('change', function () {
       seekReader(Number(el.progress.value));
       paintMarkButton();
     });
@@ -2033,6 +2073,10 @@
     document.addEventListener('click', function (event) {
       if (!event.target.closest('.book-menu-wrap')) SMA.selectAll('.book-menu-panel').forEach(function (item) { item.hidden = true; });
     });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) flushReaderProgress();
+    });
+    window.addEventListener('pagehide', flushReaderProgress);
 
     if (el.highlightClose) {
       el.highlightClose.addEventListener('click', hideHighlightBar);
