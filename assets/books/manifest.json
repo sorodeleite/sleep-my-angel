@@ -180,6 +180,14 @@
       "format": "epub",
       "cover": "assets/books/covers/viii-tudo-que-quiser-e-seu-neville-goddard.jpg",
       "builtin": true
+    },
+    {
+      "id": "book-quase-todas-as-palestras-de-neville",
+      "title": "Quase Todas as Palestras de Neville",
+      "author": "Neville Goddard",
+      "file": "assets/books/epub/Quase Todas as Palestras de Neville.epub",
+      "format": "epub",
+      "builtin": true
     }
   ]
 }
