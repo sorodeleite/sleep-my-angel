@@ -21,7 +21,7 @@ jobs:
       - name: Checkout private source
         uses: actions/checkout@v7
         with:
-          repository: sorodeleite/sleep-my-angel-private
+          repository: sorodeleite/sleep-my-angel-private.
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
           ref: main
 
