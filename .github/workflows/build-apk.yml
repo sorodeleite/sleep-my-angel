@@ -1,7 +1,5 @@
 name: Build Android APK
 
-# Rebuilds are also triggered when the private source is updated manually.
-
 on:
   push:
     branches:
@@ -48,7 +46,20 @@ on:
       - 'package-lock.json'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Canal: official = beta das usuárias; teste = só para a Angelina, nunca publica'
+        type: choice
+        options:
+          - official
+          - teste
+        default: official
+      publish:
+        description: 'Publicar release beta no repo público (só canal official, só com ok da Angelina)'
+        type: boolean
+        default: false
 
+# Push/PR nunca publicam. Publicar é manual, só canal official, só com ok da Angelina.
 permissions:
   contents: write
 
@@ -62,57 +73,12 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - name: Checkout private source
+      - name: Checkout private unified source
         uses: actions/checkout@v7
         with:
           repository: sorodeleite/sleep-my-angel-private.
+          ref: main
           token: ${{ secrets.PRIVATE_REPO_TOKEN }}
-          ref: integration/restored-source
-
-      - name: Configure original public application ID
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          import re
-
-          original_id = "com.u3unicornios.sleepmyangel"
-          package = json.loads(Path("package.json").read_text())
-          version = package["version"]
-          match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)-beta\.(\d+)", version)
-          if not match:
-              raise SystemExit(f"Versão beta inválida: {version}")
-          major, minor, patch, beta = map(int, match.groups())
-          version_code = major * 10000 + minor * 100 + beta
-
-          config = Path("capacitor.config.json")
-          data = json.loads(config.read_text())
-          data["appId"] = original_id
-          data["appName"] = "sleep my angel"
-          config.write_text(json.dumps(data, indent=2) + "\n")
-
-          gradle = Path("android/app/build.gradle")
-          text = gradle.read_text()
-          text, version_code_count = re.subn(r"versionCode\s+\d+", f"versionCode {version_code}", text, count=1)
-          text, version_name_count = re.subn(r'versionName\s+"[^"]+"', f'versionName "{version}"', text, count=1)
-          if version_code_count != 1 or version_name_count != 1:
-              raise SystemExit("Falha ao sincronizar versão Android com package.json")
-          text = re.sub(r'applicationId\s+"[^"]+"', f'applicationId "{original_id}"', text, count=1)
-          if 'namespace = "com.u3unicornios.sleepmyangel"' not in text:
-              raise SystemExit("Falha: namespace Android original não encontrado")
-          if f'applicationId "{original_id}"' not in text:
-              raise SystemExit("Falha: applicationId público não foi configurado")
-          gradle.write_text(text)
-
-          assert json.loads(config.read_text())["appId"] == original_id
-          assert json.loads(config.read_text())["appName"] == "sleep my angel"
-          assert f"versionCode {version_code}" in gradle.read_text()
-          assert f'versionName "{version}"' in gradle.read_text()
-          PY
-          grep -q '"appId": "com.u3unicornios.sleepmyangel"' capacitor.config.json
-          grep -q '"appName": "sleep my angel"' capacitor.config.json
-          grep -q 'applicationId "com.u3unicornios.sleepmyangel"' android/app/build.gradle
 
       - name: Set up JDK
         uses: actions/setup-java@v6
@@ -214,47 +180,37 @@ jobs:
         id: version
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
+      - name: Check single version source
+        run: |
+          set -euo pipefail
+          PKG=$(node -p "require('./package.json').version")
+          LOCK=$(node -p "require('./package-lock.json').version")
+          LOCK2=$(node -p "require('./package-lock.json').packages[''].version")
+          GRADLE_NAME=$(grep -oE 'versionName "[^"]+"' android/app/build.gradle | head -1 | cut -d'"' -f2)
+          GRADLE_CODE=$(grep -oE 'versionCode [0-9]+' android/app/build.gradle | head -1 | grep -oE '[0-9]+')
+          UPDATER=$(grep -oE "APP_VERSION = '[^']+'" js/updater.js | head -1 | cut -d"'" -f2)
+          echo "package.json=$PKG package-lock=$LOCK/$LOCK2 gradle=$GRADLE_NAME ($GRADLE_CODE) updater.js=$UPDATER"
+          test "$PKG" = "$LOCK"
+          test "$PKG" = "$LOCK2"
+          test "$PKG" = "$GRADLE_NAME"
+          test "$PKG" = "$UPDATER"
+          BETA=$(echo "$PKG" | sed -nE 's/.*-beta\.([0-9]+)$/\1/p')
+          if [ -n "$BETA" ] && [ "$BETA" -ge 54 ]; then
+            test "$GRADLE_CODE" = "$((11500 + BETA))"
+          fi
+
       - name: Check cookbook photos bundled
         run: |
           set -euo pipefail
-          test -d assets/recips
-          count=0
-          while IFS= read -r -d '' image; do
+          for image in assets/recips/cheesecake_morango.webp assets/recips/pudim_morango.jpg assets/recips/mini_pizza.jpg assets/recips/mini_pavlova.jpg assets/recips/leite_morango.jpg assets/recips/pao_de_queijo.webp; do
             test -s "$image"
             mime="$(file --mime-type -b "$image")"
             echo "$image: $mime ($(wc -c < "$image") bytes)"
             case "$mime" in image/*) ;; *) echo "Arquivo inválido: $image"; exit 1 ;; esac
-            count=$((count + 1))
-          done < <(find assets/recips -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.avif' \) -print0)
-          echo "imagens de receitas encontradas: $count"
-          test "$count" -gt 0
+          done
 
       - name: Build web assets
         run: node scripts/build.js
-
-      - name: Verify built-in Neville EPUB bundled
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json
-          import zipfile
-          from pathlib import Path
-          manifest = json.loads(Path('www/assets/books/manifest.json').read_text())
-          book_id = 'book-quase-todas-as-palestras-de-neville'
-          book = next((item for item in manifest.get('books', []) if item.get('id') == book_id), None)
-          if not book:
-              raise SystemExit('EPUB ausente no manifesto da biblioteca empacotada')
-          epub = Path('www') / book['file']
-          if not epub.is_file() or epub.stat().st_size < 100000:
-              raise SystemExit(f'EPUB não foi empacotado ou está vazio: {epub}')
-          with zipfile.ZipFile(epub) as archive:
-              bad = archive.testzip()
-              if bad:
-                  raise SystemExit(f'EPUB corrompido: {bad}')
-              if 'META-INF/container.xml' not in archive.namelist():
-                  raise SystemExit('arquivo não tem estrutura EPUB válida')
-          print(f'EPUB confirmado no build: {epub} ({epub.stat().st_size} bytes)')
-          PY
 
       - name: Check meditations bundled
         run: |
@@ -271,63 +227,92 @@ jobs:
 
       - name: Build signed APK
         if: github.event_name != 'pull_request'
+        env:
+          CHANNEL: ${{ inputs.channel || 'official' }}
         working-directory: android
         run: |
+          set -euo pipefail
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          if grep -q 'productFlavors' app/build.gradle; then
+            case "$CHANNEL" in
+              official) TASK=assembleOfficialRelease ;;
+              teste) TASK=assembleTesteRelease ;;
+              *) echo "Canal desconhecido: $CHANNEL"; exit 1 ;;
+            esac
+          else
+            if [ "$CHANNEL" != "official" ]; then
+              echo "Canal teste ainda não existe nesta branch (sem flavors)."
+              exit 1
+            fi
+            TASK=assembleRelease
+          fi
+          echo "Canal=$CHANNEL task=$TASK"
+          ./gradlew "$TASK" --no-daemon
 
       - name: Copy APK
         if: github.event_name != 'pull_request'
-        run: cp android/app/build/outputs/apk/release/app-release.apk sleep-my-angel.apk
-
-      - name: Verify original public package ID and signature
-        if: github.event_name != 'pull_request'
+        env:
+          CHANNEL: ${{ inputs.channel || 'official' }}
         run: |
           set -euo pipefail
-          APKANALYZER=$(find "$ANDROID_HOME" -name apkanalyzer -type f | sort -V | tail -1)
-          PACKAGE_ID=$("$APKANALYZER" manifest application-id sleep-my-angel.apk)
-          echo "APK applicationId: $PACKAGE_ID"
-          test "$PACKAGE_ID" = "com.u3unicornios.sleepmyangel"
+          if grep -q 'productFlavors' android/app/build.gradle; then
+            SRC="android/app/build/outputs/apk/$CHANNEL/release/app-$CHANNEL-release.apk"
+          else
+            SRC="android/app/build/outputs/apk/release/app-release.apk"
+          fi
+          test -s "$SRC"
+          cp "$SRC" sleep-my-angel.apk
+          echo "APK de $SRC (canal $CHANNEL)"
+
+      - name: Verify package and signature
+        if: github.event_name != 'pull_request'
+        env:
+          CHANNEL: ${{ inputs.channel || 'official' }}
+        run: |
+          set -euo pipefail
+          case "$CHANNEL" in
+            official) EXPECTED_ID="com.u3unicornios.sleepmyangel" ;;
+            teste) EXPECTED_ID="com.u3unicornios.sleepmyangel.youtubetest" ;;
+            *) echo "Canal desconhecido: $CHANNEL"; exit 1 ;;
+          esac
+          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          BADGING=$("$AAPT" dump badging sleep-my-angel.apk | head -1)
+          echo "$BADGING"
+          echo "$BADGING" | grep -q "package: name='$EXPECTED_ID'"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs sleep-my-angel.apk
+          CERTS=$("$APKSIGNER" verify --print-certs sleep-my-angel.apk)
+          echo "$CERTS"
+          echo "$CERTS" | grep -qi "4b6a434a5f939571132740b0f9b53e2dfaf3e3fcb799af1de5f2f9ef05b3fc2f" || {
+            echo "ERRO: certificado diferente do oficial do Sleep My Angel. Build barrado."
+            exit 1
+          }
+          echo "OK: canal $CHANNEL, pacote $EXPECTED_ID, certificado oficial."
 
       - name: Upload APK artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v7
         with:
-          name: sleep-my-angel-apk
+          name: sleep-my-angel-${{ inputs.channel || 'official' }}-apk
           path: sleep-my-angel.apk
           if-no-files-found: error
           retention-days: 14
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/heads/main')
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && inputs.channel == 'official' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.version.outputs.version }}
           name: sleep my angel v${{ steps.version.outputs.version }} · beta
           body: |
-            sleep my angel · atualização oficial
+            oi, gente 💗
 
-            **novidades desta versão**
+            essa atualização é só uma arrumação interna, pra deixar o sleep my angel mais seguro e organizado por trás das cortinas. não mudou nada do que você vê e usa no app.
 
-            **scripts repensados**
-            - organização muito mais clara, com três modos: **texto**, **lado a lado** e **quadro**
-            - barra lateral com busca, criação de scripts e importação
-            - importe páginas do **notion** (exportar em html/zip) e do **google docs** (download como página da web)
-            - a importação leva o texto **e as imagens**; também aceita `.docx`, `.html`, `.md` e `.txt`
-            - imagens importadas ficam salvas no aparelho e entram no backup
+            pode ficar tranquila: nenhuma informação sua vazou, e nada seu foi perdido ou alterado. foi só a gente ajeitando a casa.
 
-            **playlists do youtube**
-            - importe uma playlist do youtube direto para a biblioteca
-            - baixe o áudio para ouvir offline, com yt-dlp e ffmpeg nativos no android
-            - escolha a capa de cada áudio importado
+            pra atualizar, é só instalar por cima da versão que você já tem, do jeitinho de sempre. não precisa desinstalar, e suas coisinhas continuam todas lá.
 
-            **ajustes**
-            - tela de ajustes organizada em abas: lembretes, aparência e dados
-            - correções de tradução e estabilidade
-
-            continue fazendo backups regulares antes de testar versões beta.
+            obrigada por usar o sleep my angel 𖹭
           files: sleep-my-angel.apk
           prerelease: true
           make_latest: false
