@@ -236,7 +236,7 @@ jobs:
           if grep -q 'productFlavors' app/build.gradle; then
             case "$CHANNEL" in
               official) TASK=assembleOfficialRelease ;;
-              teste) TASK=assembleTesteRelease ;;
+              teste) TASK=assembleAngelinaRelease ;;
               *) echo "Canal desconhecido: $CHANNEL"; exit 1 ;;
             esac
           else
@@ -256,7 +256,12 @@ jobs:
         run: |
           set -euo pipefail
           if grep -q 'productFlavors' android/app/build.gradle; then
-            SRC="android/app/build/outputs/apk/$CHANNEL/release/app-$CHANNEL-release.apk"
+            case "$CHANNEL" in
+              official) FLAVOR=official ;;
+              teste) FLAVOR=angelina ;;
+              *) echo "Canal desconhecido: $CHANNEL"; exit 1 ;;
+            esac
+            SRC="android/app/build/outputs/apk/$FLAVOR/release/app-$FLAVOR-release.apk"
           else
             SRC="android/app/build/outputs/apk/release/app-release.apk"
           fi
